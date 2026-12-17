@@ -1,0 +1,26 @@
+uniform float4 rail; // left, y, interval, last index
+uniform float3 mover; // x, radius, stretch
+uniform float stopScale;
+uniform float4 pigment;
+uniform float4 resting;
+
+half4 main(float2 p) {
+    float nearest = clamp(floor((p.x - rail.x) / rail.z + 0.5), 0.0, rail.w);
+    float2 target = float2(rail.x + nearest * rail.z, rail.y);
+    float2 relative = p - float2(mover.x, rail.y);
+    relative *= float2(1.0 / mover.z, sqrt(mover.z));
+    float bubble = length(relative) - mover.y;
+    float radius = mover.y * stopScale;
+    float dotEdge = length(p - target) - radius;
+    float separation = abs(mover.x - target.x) / (mover.y + radius);
+    float bridge = 0.01 + radius * 0.7168 * smoothstep(0.0, 1.0, separation);
+    float overlap = max(bridge - abs(bubble - dotEdge), 0.0);
+    float outline = min(bubble, dotEdge) - overlap * overlap / (4.0 * bridge);
+    float flare = smoothstep(0.0, 0.8, separation) * (1.0 - smoothstep(0.9, 1.1, separation));
+    float front = clamp(relative.x * sign(target.x - mover.x) / mover.y, 0.0, 1.0);
+    float tail = 0.2 + flare * front;
+    float active = pigment.a * (1.0 - smoothstep(-0.05 * mover.y, tail * mover.y, bubble));
+    float idle = resting.a * (1.0 - smoothstep(-0.05 * radius, 0.4 * radius, dotEdge)) * (1.0 - active);
+    float coverage = 1.0 - smoothstep(0.0, 2.24, outline);
+    return half4(pigment.rgb * active + resting.rgb * idle, active + idle) * coverage;
+}

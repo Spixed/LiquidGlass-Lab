@@ -1,0 +1,12 @@
+<resources>
+    <style name="Studio" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowBackground">#12343F</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:forceDarkAllowed">false</item>
+        <item name="android:colorAccent">#48CCBC</item>
+        <item name="android:windowActionModeOverlay">true</item>
+    </style>
+</resources>

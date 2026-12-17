@@ -1,0 +1,33 @@
+uniform shader plane;
+uniform float4 crop;
+uniform float2 interval;
+uniform float2 axis;
+uniform float4 fog;
+// Fraction of the strip used to reach full blur, and width of the transparent seam.
+uniform float2 ramp;
+
+half4 main(float2 p) {
+    float row = clamp((p.y - interval.x) / (interval.y - interval.x), 0.0, 1.0);
+    float s = 1.0 / (1.0 + exp(3.0 - 6.0 * min(row / ramp.x, 1.0)));
+    float progress = (s - 0.047425873) / 0.905148254;
+    float radius = length(axis) * progress;
+    float2 stepAt = axis / max(length(axis), 0.00001);
+    half4 total = plane.eval(clamp(p, crop.xy, crop.zw));
+    float count = 1.0;
+    for (int i = 1; i < 30; i++) {
+        float weight = clamp(radius - float(i), 0.0, 1.0);
+        if (weight > 0.0) {
+            float2 delta = stepAt * float(i);
+            total += plane.eval(clamp(p + delta, crop.xy, crop.zw)) * weight;
+            total += plane.eval(clamp(p - delta, crop.xy, crop.zw)) * weight;
+            count += 2.0 * weight;
+        }
+    }
+    total /= count;
+    if (axis.y > 0.0) {
+        float haze = fog.a * (0.5 * progress + 0.5 * max(0.0, row - ramp.x) / max(0.00001, 1.0 - ramp.x));
+        total.rgb = mix(total.rgb, fog.rgb * total.a, haze * haze);
+        if (ramp.y > 0.0) total *= smoothstep(0.0, ramp.y, row);
+    }
+    return total;
+}

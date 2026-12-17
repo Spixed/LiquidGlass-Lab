@@ -1,0 +1,12 @@
+uniform shader plane;
+uniform float chroma;
+
+half4 main(float2 p) {
+    half4 value = plane.eval(p);
+    float3 rgb = value.rgb / max(0.0001, value.a);
+    float3 energy = mix(rgb / 12.92, pow((rgb + 0.055) / 1.055, float3(2.4)), step(0.04045, rgb));
+    float luma = dot(energy, float3(0.2126, 0.7152, 0.0722));
+    float3 result = clamp(mix(float3(luma), energy, chroma), 0.0, 1.0);
+    float3 encoded = 1.055 * pow(result, float3(1.0 / 2.4)) - 0.055;
+    return half4(mix(result * 12.92, encoded, step(0.0031308, result)) * value.a, value.a);
+}

@@ -1,0 +1,6 @@
+<resources>
+    <declare-styleable name="ChoiceRail">
+        <attr name="android:entries" />
+        <attr name="railHeight" format="dimension" />
+    </declare-styleable>
+</resources>

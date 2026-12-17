@@ -1,0 +1,74 @@
+uniform shader underlay;
+uniform float2 origin;
+uniform float2 extent;
+uniform float4 crop;
+uniform float4 lighting; // light direction, line width and cutoff
+uniform float4 profile; // corner span, exponent, shoulder width, light path
+uniform float4 finish;  // index ratio, color spread, reflection, drop shadow
+uniform float3 fingertip;
+uniform float unit;
+
+// The straight parts meet a power curve. A circle uses power two.
+float boundary(float2 local) {
+    float2 quadrant = abs(local) - extent + profile.x;
+    if (profile.y == 2.0) return length(max(quadrant, 0.0)) + min(0.0, max(quadrant.x, quadrant.y)) - profile.x;
+    if (min(quadrant.x, quadrant.y) <= 0.0) return max(quadrant.x, quadrant.y) - profile.x;
+    // Far outside a tiny corner, avoid taking large powers of the shadow margin.
+    if (max(quadrant.x, quadrant.y) > 2.0 * profile.x) return length(max(abs(local) - extent, 0.0));
+    // Let curvature fall off faster at the tangencies. Normalize the field by the
+    // gradient magnitude to keep the optical band equally wide along the diagonal.
+    float2 arc = quadrant / profile.x;
+    float asymmetry = arc.x - arc.y;
+    float exponent = profile.y + 1.5 * asymmetry * asymmetry;
+    float2 grad = pow(arc, float2(exponent - 1.0));
+    float norm = pow(dot(grad, arc), 1.0 / exponent);
+    float adjust = dot(grad, arc) / max(0.0001, norm * length(grad));
+    return profile.x * (norm - 1.0) * max(1.0, adjust);
+}
+
+float4 readPlate(float2 p) {
+    float4 s = float4(underlay.eval(clamp(p, crop.xy, crop.zw)));
+    return float4(s.rgb / max(s.a, 0.001), s.a);
+}
+
+half4 main(float2 pixel) {
+    float2 v = pixel - origin;
+    float distanceToRim = boundary(v);
+    float inward = max(-distanceToRim, 0.0);
+    float solid = min(1.0, 0.25 * inward * inward);
+    float drop = max(0.0, boundary(v - float2(0.0, 4.0 * unit))) / unit;
+    float shade = finish.w * 0.42 * exp(-drop * 0.114) * (1.0 - smoothstep(11.0, 16.0, drop));
+    if (solid == 0.0) return half4(0, 0, 0, shade);
+    if (inward >= max(2.0, max(profile.z, lighting.z)) && fingertip.z == 0.0) {
+        return underlay.eval(clamp(pixel, crop.xy, crop.zw));
+    }
+    float2 slope = sign(v) * max(abs(v) - extent + profile.x, 0.0);
+    float2 n = slope / max(length(slope), 0.001);
+    // Solve Snell's law in the plane spanned by the local contour normal and the view ray.
+    float slopeWeight = max(1.0 - inward / profile.z, 0.0);
+    float tilt = smoothstep(0.0, 1.0, slopeWeight * slopeWeight);
+    float transmitted = tilt * finish.x;
+    float tangent = tilt * sqrt(max(0.0, 1.0 - transmitted * transmitted))
+                  - transmitted * sqrt(max(0.0, 1.0 - tilt * tilt));
+    float travel = profile.w * tangent * inversesqrt(max(0.0004, 1.0 - tangent * tangent));
+    float2 toFinger = (v - fingertip.xy) / unit;
+    float pressure = fingertip.z * exp(-dot(toFinger, toFinger) / 3200.0);
+    float2 offset = n * travel;
+    float2 ray = pixel - offset;
+    float4 sampleColor = readPlate(ray);
+    float3 base = sampleColor.rgb;
+    if (tilt > 0.0 && finish.y > 0.0) {
+        base.r = readPlate(ray - offset * finish.y).r;
+        base.b = readPlate(ray + offset * finish.y).b;
+    }
+    float band = min(1.0, inward / max(0.01, lighting.z));
+    float ridge = 1.0 - (2.0 * band - 1.0) * (2.0 * band - 1.0);
+    float incidence = abs(dot(n, lighting.xy));
+    float glow = max(0.0, incidence - lighting.w) / max(0.001, 1.0 - lighting.w);
+    float intensity = finish.z * glow * ridge * (1.0 - smoothstep(0.0, 1.0, band));
+    float3 reflected = min(base + intensity, 1.0);
+    if (band < 0.5) base = readPlate(pixel).rgb;
+    float3 glass = mix(base, reflected, ridge) + pressure * (0.09 + 0.2 * ridge);
+    float opacity = solid * sampleColor.a;
+    return half4(clamp(glass, 0.0, 1.0) * opacity, opacity + shade * (1.0 - solid));
+}

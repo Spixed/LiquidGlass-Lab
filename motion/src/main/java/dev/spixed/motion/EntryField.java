@@ -1,0 +1,133 @@
+package dev.spixed.motion;
+
+import static dev.spixed.motion.ComponentTheme.Key.*;
+
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.drawable.GradientDrawable;
+import android.text.Editable;
+import android.text.TextWatcher;
+import android.view.Gravity;
+import android.view.inputmethod.EditorInfo;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import androidx.annotation.NonNull;
+
+/** Single-line entry with a clear action, optional search glyph and animated focus ring. */
+public final class EntryField extends LinearLayout {
+    private final EditText input;
+    private final TextView clear;
+    private final GradientDrawable shell = new GradientDrawable();
+    private final Spring focus;
+    private final Paint pen = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final float density;
+    private boolean search;
+    private int accent, stroke;
+    private float padding;
+    private boolean customPalette;
+
+    public EntryField(@NonNull Context context) {
+        super(context);
+        density = getResources().getDisplayMetrics().density;
+        setGravity(Gravity.CENTER_VERTICAL);
+        setWillNotDraw(false);
+        setBackground(shell);
+        focus = new Spring(this, MotionTheme.Role.REVEAL, this::outline);
+        input = new EditText(context);
+        input.setSingleLine();
+        input.setBackground(null);
+        input.setOnFocusChangeListener((v, active) -> focus.seek(active ? 1 : 0));
+        addView(input, new LayoutParams(0, -2, 1));
+        clear = new TextView(context);
+        clear.setText("×");
+        clear.setTextSize(22);
+        clear.setGravity(Gravity.CENTER);
+        clear.setContentDescription(getResources().getString(R.string.liquidglass_field_clear));
+        clear.setFocusable(true);
+        clear.setOnClickListener(v -> {
+            input.getText().clear();
+            input.requestFocus();
+        });
+        addView(clear);
+        clear.setVisibility(INVISIBLE);
+        input.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence text, int start, int count, int after) { }
+            @Override public void onTextChanged(CharSequence text, int start, int before, int count) { }
+            @Override public void afterTextChanged(Editable text) {
+                clear.setVisibility(text.length() == 0 ? INVISIBLE : VISIBLE);
+            }
+        });
+        pen.setStyle(Paint.Style.STROKE);
+        pen.setStrokeCap(Paint.Cap.ROUND);
+        pen.setStrokeWidth(2 * density);
+        applyTheme(ComponentTheme.defaults());
+        search(false);
+    }
+
+    private int dp(float value) { return Math.round(value * density); }
+
+    @NonNull public EditText input() { return input; }
+
+    public void applyTheme(@NonNull ComponentTheme theme) {
+        focus.theme(theme.motion());
+        int height = dp(theme.get(FIELD_HEIGHT));
+        int target = Math.min(dp(48), height);
+        setMinimumHeight(height);
+        input.setMinHeight(target);
+        clear.getLayoutParams().width = target;
+        clear.getLayoutParams().height = target;
+        clear.requestLayout();
+        input.setTextSize(theme.get(FIELD_TEXT));
+        padding = theme.get(FIELD_PADDING);
+        updateInset();
+        shell.setCornerRadius(dp(theme.get(FIELD_CORNER)));
+        stroke = dp(theme.get(FIELD_STROKE));
+        if (customPalette) outline(focus.value());
+        else colors(theme.color(ComponentTheme.Color.FIELD_SURFACE), theme.color(ComponentTheme.Color.FIELD_TEXT_COLOR),
+                theme.color(ComponentTheme.Color.FIELD_ACCENT));
+    }
+
+    /** An explicit palette takes precedence over later theme changes. */
+    public void palette(int surface, int foreground, int accent) {
+        customPalette = true;
+        colors(surface, foreground, accent);
+    }
+
+    private void colors(int surface, int foreground, int accent) {
+        this.accent = accent;
+        shell.setColor(surface);
+        input.setTextColor(foreground);
+        int secondary = (foreground & 0xffffff) | 0xaf000000;
+        input.setHintTextColor(secondary);
+        clear.setTextColor(secondary);
+        pen.setColor(secondary);
+        outline(focus.value());
+    }
+
+    private void outline(float value) {
+        int alpha = Math.round(255 * Math.max(0, Math.min(1, value)));
+        shell.setStroke(stroke, (accent & 0xffffff) | (alpha << 24));
+    }
+
+    public void search(boolean enabled) {
+        search = enabled;
+        input.setImeOptions(enabled ? EditorInfo.IME_ACTION_SEARCH : EditorInfo.IME_ACTION_DONE);
+        updateInset();
+        invalidate();
+    }
+
+    private void updateInset() {
+        input.setPaddingRelative(dp(padding + (search ? 28 : 0)), dp(8), 0, dp(8));
+    }
+
+    @Override protected void onDraw(Canvas canvas) {
+        super.onDraw(canvas);
+        if (!search) return;
+        float x = getLayoutDirection() == LAYOUT_DIRECTION_RTL ? getWidth() - dp(22) : dp(22);
+        float y = getHeight() / 2f - density;
+        canvas.drawCircle(x, y, 7 * density, pen);
+        canvas.drawLine(x + dp(5), y + dp(5), x + dp(10), y + dp(10), pen);
+    }
+}
