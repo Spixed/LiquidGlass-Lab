@@ -20,6 +20,7 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
 import dev.spixed.atelier.Mark.Kind;
+import dev.spixed.labui.ResponsePlot;
 import dev.spixed.motion.ChoiceRail;
 import dev.spixed.motion.Dock;
 import dev.spixed.motion.DropRail;
@@ -59,7 +60,7 @@ final class MotionPreviewController {
     private ProgressRing countdown;
     private long resumeAt;
     private boolean autoplay = true, playRails = true, playDrops = true, playLevel = true, playButton = true;
-    private boolean interacting, waiting, reverseDrop, reverseButton;
+    private boolean interacting, waiting, reverseButton;
 
     MotionPreviewController(AtelierUi ui, FrameLayout root, AtelierLab lab, Host host) {
         this.ui = ui;
@@ -347,12 +348,7 @@ final class MotionPreviewController {
             boolean all = extraNav != null;
             if ((!all || playRails) && sample instanceof ChoiceRail rail) rail.select((rail.selected() + 1) % 3, true);
             if (playRails && extraNav != null) extraNav.select((extraNav.selected() + 1) % 3, true);
-            if (extraDots != null && (!all || playDrops)) {
-                int index = extraDots.selected();
-                if (index == 4) reverseDrop = true;
-                if (index == 0) reverseDrop = false;
-                extraDots.glideTo(index + (reverseDrop ? -1 : 1), 1050);
-            }
+            if (extraDots != null && (!all || playDrops)) extraDots.glideToNext(1050);
             if (extraLevel != null && (!all || playLevel)) {
                 extraLevel.animateDragTo(extraLevel.getProgress() > 50 ? 24 : 82, 900);
             }

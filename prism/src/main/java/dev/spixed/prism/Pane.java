@@ -60,7 +60,15 @@ public class Pane extends FrameLayout {
     }
 
     void overlayColor(int color) {
-        material(Optics.frost((color & 0xffffff) | 0xc0000000, 16));
+        if (this instanceof Notice) material(Optics.overlay(color, 120, 2.5f, .5f));
+        else if (this instanceof LensButton) material(Optics.overlay(color, 56, 0, 1));
+        else if (getParent() instanceof Dock) material(Optics.overlay(color, 128, 14, .125f));
+        else if (getParent() instanceof InputPrompt) material(Optics.overlay(color, 120, 8, .25f));
+        else material(Optics.overlay(color, 112, 5, .5f));
+    }
+
+    void fieldColor(int color) {
+        material(Optics.overlay(color, 96, 2, .5f));
     }
 
     public void material(@NonNull Optics value) {
@@ -222,10 +230,13 @@ public class Pane extends FrameLayout {
         RenderNode parentLayer = null;
         int padding = 0;
         boolean frozen = snapshot != null && source instanceof Stage;
-        boolean sheet = getParent() instanceof Dock && optics.blur() >= 10;
+        boolean risingModal = getParent() instanceof Dock || getParent() instanceof InputPrompt;
+        boolean sheet = risingModal && optics.blur() >= 4;
         if (!frozen && source instanceof Stage stage) parentLayer = sheet ? stage.reducedPlate() : stage.plate;
         if (source instanceof Pane pane && pane.stack != null) {
-            parentLayer = pane.getParent() instanceof Dock ? pane.stack.output : pane.stack.backing();
+            boolean navigation = this instanceof RailBase.Indicator && pane instanceof ChoiceRail rail && rail.isNavigation();
+            boolean modalParent = pane.getParent() instanceof Dock || pane.getParent() instanceof InputPrompt;
+            parentLayer = modalParent ? pane.stack.output : pane.stack.backing(navigation);
             padding = pane.stack.border;
         }
         if (!frozen && image == null && (parentLayer == null || !parentLayer.hasDisplayList())) {
@@ -259,9 +270,9 @@ public class Pane extends FrameLayout {
                 }
                 capture.drawRenderNode(parentLayer);
             }
-            // A sheet rises through the window edge. Reflect the missing portion so its
+            // A sheet or prompt rises through the window edge. Reflect the missing portion so its
             // filter aperture remains fixed instead of rebuilding every pass on each frame.
-            boolean mirror = source instanceof Stage && getParent() instanceof Dock;
+            boolean mirror = source instanceof Stage && risingModal;
             if (mirror) {
                 capture.translate(0, 2f * (frozen ? source.getHeight() : parentLayer.getHeight()));
                 capture.scale(1, -1);

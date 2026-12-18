@@ -13,6 +13,7 @@ import androidx.annotation.Nullable;
 public final class Stage extends FrameLayout {
     final RenderNode plate = new RenderNode("Prism source");
     private RenderNode thumbnail;
+    private boolean plateDirty = true;
 
     public Stage(@NonNull Context context) { this(context, null); }
 
@@ -46,17 +47,35 @@ public final class Stage extends FrameLayout {
         return thumbnail;
     }
 
+    @Override public void onDescendantInvalidated(@NonNull View child, @NonNull View target) {
+        if (child == getChildAt(0)) plateDirty = true;
+        super.onDescendantInvalidated(child, target);
+    }
+
+    @Override protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+        super.onLayout(changed, left, top, right, bottom);
+        if (changed) plateDirty = true;
+    }
+
+    @Override public void onViewAdded(View child) {
+        super.onViewAdded(child);
+        if (child == getChildAt(0)) plateDirty = true;
+    }
+
     @Override protected boolean drawChild(Canvas canvas, View child, long time) {
         if (!canvas.isHardwareAccelerated() || child != getChildAt(0)) {
             return super.drawChild(canvas, child, time);
         }
-        plate.setPosition(0, 0, getWidth(), getHeight());
-        Canvas layer = plate.beginRecording();
-        boolean animating;
-        try {
-            animating = super.drawChild(layer, child, time);
-        } finally {
-            plate.endRecording();
+        boolean animating = false;
+        if (plate.setPosition(0, 0, getWidth(), getHeight()) || plateDirty || !plate.hasDisplayList()) {
+            plateDirty = false;
+            Canvas layer = plate.beginRecording();
+            try {
+                animating = super.drawChild(layer, child, time);
+            } finally {
+                plate.endRecording();
+            }
+            if (animating) plateDirty = true;
         }
         canvas.drawRenderNode(plate);
         return animating;
@@ -64,13 +83,17 @@ public final class Stage extends FrameLayout {
 
     @Override public void onViewRemoved(View child) {
         super.onViewRemoved(child);
-        if (child instanceof Dock) thumbnail = null;
-        else plate.discardDisplayList();
+        if (child instanceof Dock || child instanceof Overlay) thumbnail = null;
+        else {
+            plateDirty = true;
+            plate.discardDisplayList();
+        }
         invalidate();
     }
 
     @Override protected void onDetachedFromWindow() {
         thumbnail = null;
+        plateDirty = true;
         plate.discardDisplayList();
         super.onDetachedFromWindow();
     }

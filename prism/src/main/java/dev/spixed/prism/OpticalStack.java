@@ -19,6 +19,8 @@ final class OpticalStack {
     private final RenderNode input = new RenderNode("Prism cutout");
     private RenderNode composite;
     private boolean refreshComposite;
+    private boolean retainDetail;
+    private int surfaceAlpha = 255;
     private final ArrayList<RenderNode> steps = new ArrayList<>();
     private final RuntimeShader optic;
     private RuntimeShader kernel;
@@ -58,17 +60,31 @@ final class OpticalStack {
     }
 
     // A pressed child extending beyond the parent rim should still see the scene.
+    RenderNode backing(boolean navigation) {
+        retainDetail = navigation;
+        return backing();
+    }
+
     RenderNode backing() {
+        // Mix a little unfiltered detail into the navigation lens only. Opaque
+        // rails and frosted materials still contribute their full surface.
+        int alpha = 255;
+        if (retainDetail && previous != null && previous.profile() != null && previous.profile().refraction() > .1f) {
+            alpha -= Math.round((255 - (previous.tint() >>> 24)) * .30f);
+        }
         if (composite == null) {
             composite = new RenderNode("Prism nested source");
             composite.setUseCompositingLayer(true, null);
         }
         int w = input.getWidth();
         int h = input.getHeight();
-        if (composite.setPosition(0, 0, w, h) || refreshComposite || !composite.hasDisplayList()) {
+        if (composite.setPosition(0, 0, w, h) || refreshComposite || alpha != surfaceAlpha || !composite.hasDisplayList()) {
+            surfaceAlpha = alpha;
             Canvas canvas = composite.beginRecording();
             canvas.drawRenderNode(input);
+            if (surfaceAlpha < 255) canvas.saveLayerAlpha(0, 0, w, h, surfaceAlpha);
             canvas.drawRenderNode(output);
+            if (surfaceAlpha < 255) canvas.restore();
             composite.endRecording();
             refreshComposite = false;
         }

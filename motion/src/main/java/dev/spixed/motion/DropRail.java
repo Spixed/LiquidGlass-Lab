@@ -20,6 +20,7 @@ public final class DropRail extends View {
     private final Track track;
     private final android.animation.ValueAnimator glide = new android.animation.ValueAnimator();
     private int destination = -1;
+    private int glideDirection = 1;
     private final int count;
     private final DropPainter painter = new DropPainter();
     private float origin, gap, radius;
@@ -73,6 +74,14 @@ public final class DropRail extends View {
     public void select(int position, boolean animate) {
         cancelGlide();
         track.choose(position, animate);
+    }
+
+    /** Advance one stop per call, reversing at either end even after manual selection. */
+    public void glideToNext(long millis) {
+        int index = selected();
+        if (index == 0) glideDirection = 1;
+        if (index == count - 1) glideDirection = -1;
+        glideTo(index + glideDirection, millis);
     }
 
     /** Traverse fractional stops so departure and arrival bridges are both visible. */

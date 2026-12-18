@@ -23,6 +23,7 @@ import android.widget.TextView;
 import android.window.OnBackInvokedDispatcher;
 
 import dev.spixed.atelier.Mark.Kind;
+import dev.spixed.labui.ResponsePlot;
 import dev.spixed.motion.ChoiceRail;
 import dev.spixed.motion.ComponentTheme;
 import dev.spixed.motion.Dock;
@@ -114,10 +115,21 @@ public final class AtelierActivity extends Activity {
 
         setContentView(root);
         root.setOnApplyWindowInsetsListener((v, window) -> {
-            insets = window.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
-            keyboard = window.getInsets(WindowInsets.Type.ime()).bottom;
-            fit();
+            Insets nextSafe = window.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+            int nextKeyboard = window.getInsets(WindowInsets.Type.ime()).bottom;
+            boolean safeChanged = !insets.equals(nextSafe);
+            boolean keyboardChanged = keyboard != nextKeyboard;
+            insets = nextSafe;
+            keyboard = nextKeyboard;
+            boolean modalOpen = root.getChildCount() > 0 && root.getChildAt(root.getChildCount() - 1) instanceof Overlay;
+            if (safeChanged || (keyboardChanged && !modalOpen)) fit();
             return window;
+        });
+        root.setOnHierarchyChangeListener(new ViewGroup.OnHierarchyChangeListener() {
+            @Override public void onChildViewAdded(View parent, View child) { }
+            @Override public void onChildViewRemoved(View parent, View child) {
+                if (child instanceof Overlay) fit();
+            }
         });
         root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
             if (r - l != or - ol || b - t != ob - ot) fit();
@@ -226,7 +238,10 @@ public final class AtelierActivity extends Activity {
         int room = available - (keyboard > 0 || wide ? 0 : gap + railHeight);
         boolean pinned = !wide && page == 2 && (!motionPage || lab.compactPreview())
                 && room >= ui.px(360) && keyboard == 0;
-        boolean separate = wide || pinned;
+        // Keep the current scroll owner throughout IME resize, including composition.
+        boolean modalOpen = root.getChildAt(root.getChildCount() - 1) instanceof Overlay;
+        boolean keepOwner = styleContent != null && (styleContent.hasFocus() || modalOpen);
+        boolean separate = wide || (keepOwner ? styleContent.getParent() == intro : pinned);
         boolean compact = width < ui.px(360) || wide && width < ui.px(640);
         int side = Math.max(ui.px(compact ? 10 : 18), (width - sideNav - ui.px(wide ? 1100 : 524)) / 2);
         int navSide = Math.max(ui.px(18), (width - ui.px(368)) / 2);

@@ -41,6 +41,11 @@ public interface ThemeBinding<T> {
 
     void showSampleForm(FrameLayout overlayHost, T theme, int face, int text, int accent);
 
+    String SAMPLE_PROMPT_TITLE = "新建相册";
+
+    void showSamplePrompt(FrameLayout overlayHost, T theme, int face, int text, int accent,
+                          java.util.function.BiConsumer<String, Boolean> onConfirm);
+
     View createSampleOptionRow(Activity host, int text, int accent);
 
     View createSampleEntryField(Activity host);

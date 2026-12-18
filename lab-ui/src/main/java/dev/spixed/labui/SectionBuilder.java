@@ -16,6 +16,8 @@ import java.util.function.Function;
 import java.util.function.IntConsumer;
 import java.util.function.Supplier;
 
+import dev.spixed.labui.EditorConfig.Feature;
+
 /** Populates section pages: grouped sub-tabs, flat inline-sample pages, spring controls, and accessory colors. */
 final class SectionBuilder<T> {
     private final UiKit ui;
@@ -39,11 +41,11 @@ final class SectionBuilder<T> {
                           LinearLayout fields, Set<String> pageKeys, FrameLayout overlayHost,
                           Supplier<T> theme, int face, int text, int detail, int accent,
                           Function<String, Drawable> menuIcon) {
-        if (config.useGroupedSubTabs) {
+        if (config.has(Feature.GROUPED_SUB_TABS)) {
             buildGroupedFields(section, part, onSelectPart, fields, pageKeys, text, detail, accent);
             return null;
         }
-        View sampleControl = null;
+        View sampleControl;
         if (section == ThemeSection.SLIDER) {
             sampleControl = binding.createSampleSlider(ui.host(), accent, text);
         } else if (section == ThemeSection.DROPS) {
@@ -73,7 +75,8 @@ final class SectionBuilder<T> {
                 "strength", "初速度力度", 1, 0, 2, .01f, "×",
                 "放大按下、松开和甩动注入的速度。设为 0 时仍能靠弹簧回到目标。", false);
         SpringRole[] roles = SpringRole.values();
-        if (config.singleSpringSelector) {
+        boolean singleRole = config.has(Feature.SINGLE_SPRING_SELECTOR);
+        if (singleRole) {
             TextView scene = ui.label("调节场景  ·  " + roles[part].label + "   ▾", 14, accent);
             scene.setGravity(Gravity.CENTER);
             scene.setBackground(ui.shape((text & 0xffffff) | 0x0e000000, 12));
@@ -89,13 +92,13 @@ final class SectionBuilder<T> {
             fields.addView(scene, -1, ui.dp(48));
         }
         for (SpringRole role : roles) {
-            if (config.singleSpringSelector && role.ordinal() != part) continue;
+            if (singleRole && role.ordinal() != part) continue;
             String effect = ParameterHelp.motion(role);
             rows.addSlider(fields, pageKeys, text, detail, accent,
-                    role.name() + ".w", role.label + " · ω", (float) binding.baseOmega(role), 6, 48, .5f, "rad/s",
+                    role.omegaKey, role.label + " · ω", (float) binding.baseOmega(role), 6, 48, .5f, "rad/s",
                     effect + "。角频率越大，响应越快。", false);
             rows.addSlider(fields, pageKeys, text, detail, accent,
-                    role.name() + ".z", role.label + " · ζ", (float) binding.baseZeta(role), .2f, 1, .01f, "",
+                    role.zetaKey, role.label + " · ζ", (float) binding.baseZeta(role), .2f, 1, .01f, "",
                     effect + "。阻尼比越大，来回摆动越弱。", false);
         }
     }
@@ -103,7 +106,7 @@ final class SectionBuilder<T> {
     void buildAccessoryFields(LinearLayout fields, Set<String> pageKeys, int text, int detail) {
         ui.explain(fields, "输入八位 AARRGGBB。前两位表示不透明度，00 全透，FF 全遮。", detail);
         for (ThemeColor token : ThemeColor.values()) {
-            if (!config.includePrismColors && token.isPrismOnly()) continue;
+            if (!config.has(Feature.PRISM_COLORS) && token.isPrismOnly()) continue;
             rows.addColorField(fields, pageKeys, text, detail,
                     token.name(), ParameterHelp.colorTitle(token), binding.defaultColor(token), ParameterHelp.color(token));
         }
@@ -122,6 +125,13 @@ final class SectionBuilder<T> {
             return;
         }
         String[] titles = pages.keySet().toArray(new String[0]);
+        int active = addTabs(fields, titles, part, onSelectPart, detail, accent);
+        for (ThemeKey key : pages.get(titles[active])) {
+            if (!config.hiddenKeys.contains(key)) addNumericField(fields, pageKeys, text, detail, accent, key);
+        }
+    }
+
+    int addTabs(LinearLayout fields, String[] titles, int part, IntConsumer onSelectPart, int detail, int accent) {
         int active = Math.max(0, Math.min(part, titles.length - 1));
         LinearLayout tabs = ui.row();
         for (int i = 0; i < titles.length; i++) {
@@ -132,9 +142,7 @@ final class SectionBuilder<T> {
             tabs.addView(tab, ui.weight(48));
         }
         fields.addView(tabs);
-        for (ThemeKey key : pages.get(titles[active])) {
-            if (!config.hiddenKeys.contains(key)) addNumericField(fields, pageKeys, text, detail, accent, key);
-        }
+        return active;
     }
 
     private void addNumericField(LinearLayout fields, Set<String> pageKeys, int text, int detail, int accent, ThemeKey key) {

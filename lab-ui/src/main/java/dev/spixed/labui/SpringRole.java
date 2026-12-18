@@ -17,8 +17,12 @@ public enum SpringRole {
     COLLAPSE("面板收起");
 
     public final String label;
+    final String omegaKey;
+    final String zetaKey;
 
     SpringRole(String label) {
         this.label = label;
+        omegaKey = name() + ".w";
+        zetaKey = name() + ".z";
     }
 }

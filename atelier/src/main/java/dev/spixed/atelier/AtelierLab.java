@@ -1,7 +1,6 @@
 package dev.spixed.atelier;
 
 import android.app.Activity;
-import android.graphics.Color;
 import android.os.Bundle;
 
 import dev.spixed.labui.EditorConfig;
@@ -19,18 +18,6 @@ final class AtelierLab extends LabControls<ComponentTheme> {
     private static EditorConfig config() {
         return EditorConfig.builder("动效预设", 52, "轻快", "柔缓", "稳重", "弹性", "明快")
                 .leadingPresetIndex(4)
-                .faceColors(Color.WHITE, 0xff202c38)
-                .panelChrome(20, 8, 12)
-                .presetMargins(2, 4, 9)
-                .wideCategoryTabs(false)
-                .preservePaletteOnPresetChange(true)
-                .trackPresetBaseline(true)
-                .revealEditorOnExpand(true)
-                .useGroupedSubTabs(true)
-                .singleSpringSelector(true)
-                .showToneEase(false)
-                .includeAccessorySection(false)
-                .includePrismColors(false)
                 .presetApplier(AtelierLab::applyPreset)
                 .build();
     }

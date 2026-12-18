@@ -7,29 +7,46 @@ import android.os.Bundle;
 import java.util.HashSet;
 import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /** Persistent editor values, preset baseline, and cross-key slider constraints. */
 public final class LabState {
     private static final String BASE = "base/";
+    private static final Set<String> COLOR_NAMES = Stream.of(ThemeColor.values())
+            .map(ThemeColor::name).collect(Collectors.toSet());
     private final SharedPreferences saved;
+    private final boolean separatePalette;
     private final Bundle baseline = new Bundle();
     private Bundle values;
     private boolean dirty;
 
     public LabState(Activity host, Bundle savedInstanceState, boolean trackPresetBaseline) {
+        this(host, savedInstanceState, trackPresetBaseline, true);
+    }
+
+    LabState(Activity host, Bundle savedInstanceState, boolean trackPresetBaseline, boolean separatePalette) {
+        this.separatePalette = separatePalette;
         saved = host.getSharedPreferences("lab-controls", Activity.MODE_PRIVATE);
-        values = savedInstanceState == null ? null : savedInstanceState.getBundle("lab");
+        Bundle restored = savedInstanceState == null ? null : savedInstanceState.getBundle("lab");
+        values = restored == null ? new Bundle() : new Bundle(restored);
         saved.getAll().forEach((key, value) -> {
             if (key.startsWith(BASE)) put(baseline, key.substring(BASE.length()), value);
+            else if (restored == null) put(values, key, value);
         });
-        if (values == null) {
-            values = new Bundle();
-            saved.getAll().forEach((key, value) -> {
-                if (!key.startsWith(BASE)) put(values, key, value);
-            });
-        }
-        if (trackPresetBaseline && !baseline.containsKey("preset") && changed("preset")) {
+        if (trackPresetBaseline && !baseline.containsKey("preset") && namedPreset(false) == null && changed("preset")) {
             baseline.putAll(snapshot(false));
+        }
+    }
+
+    // An obsolete built-in preset must not become the reset target or replace a personal preset.
+    void discardUnknownPresets(EditorConfig.Presets presets) {
+        if (values.containsKey("preset") && presets.nameAt(values.getInt("preset", -1)) == null) {
+            values.remove("preset");
+        }
+        if (baseline.containsKey("preset") && presets.nameAt(baseline.getInt("preset", -1)) == null) {
+            baseline.remove("preset");
+            if (namedPreset(false) == null) clearBaseline(false);
         }
     }
 
@@ -75,17 +92,18 @@ public final class LabState {
     }
 
     public static boolean isColor(String key) {
-        if (key.startsWith("nav.")) return true;
-        for (ThemeColor token : ThemeColor.values()) {
-            if (token.name().equals(key)) return true;
-        }
-        return false;
+        return key.startsWith("nav.") || COLOR_NAMES.contains(key);
+    }
+
+    // Editors that replace colors with each preset store a single, complete theme snapshot.
+    private boolean inPalette(String key) {
+        return separatePalette && isColor(key);
     }
 
     public Bundle snapshot(boolean colors) {
         Bundle copy = new Bundle();
         for (String key : values.keySet()) {
-            if (isColor(key) == colors) put(copy, key, values.get(key));
+            if (inPalette(key) == colors) put(copy, key, values.get(key));
         }
         return copy;
     }
@@ -108,12 +126,16 @@ public final class LabState {
 
     public void clearBaseline(boolean colors) {
         for (String key : new HashSet<>(baseline.keySet())) {
-            if ((isColor(key) || key.equals("paletteName")) == colors) baseline.remove(key);
+            if ((inPalette(key) || key.equals("paletteName")) == colors) baseline.remove(key);
         }
     }
 
     public void replaceValues(Bundle next) {
         values = next;
+    }
+
+    Bundle copyValues() {
+        return new Bundle(values);
     }
 
     public void captureBaseline(boolean colors, String name) {
@@ -178,7 +200,7 @@ public final class LabState {
         Set<String> keys = new HashSet<>(baseline.keySet());
         keys.addAll(values.keySet());
         for (String key : keys) {
-            if (key.equals("preset") || key.equals("paletteName") || isColor(key)) continue;
+            if (key.equals("preset") || key.equals("paletteName") || inPalette(key)) continue;
             if (!Objects.equals(baseline.get(key), values.get(key))) return false;
         }
         return true;

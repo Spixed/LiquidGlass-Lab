@@ -19,7 +19,8 @@
 | 文件 | 职责 |
 | --- | --- |
 | `StudioActivity.java` | Activity 生命周期、滚动联动、`BarTone` 明暗采样与状态管理 |
-| `StudioLab.java` / `StudioThemeBinding.java` | 光学 13 通道编辑、`GlassTuning` 组装、四套玻璃预设与 `Prism` 适配 |
+| `StudioLab.java` / `StudioThemeBinding.java` | 光学 13 通道编辑、`GlassTuning` 组装、五套玻璃预设与 `Prism` 适配 |
+| `StudioEditorPanel.java` / `StudioPreview.java` / `StudioPresets.java` | 玻璃编辑面板、交互预览、轮播设置与个人主题管理 |
 | `StudioUi.java` | 玻璃卡片、按钮、照片视口与通用布局工厂 |
 | `StudioPages.java` | 探索页、动效页（含原图渐变对比与菜单/表单衔接）与材质页构建 |
 | `StudioDockHelper.java` | 玻璃三档面板构建与 `PixelCopy` 1/4 分辨率快照捕获 |

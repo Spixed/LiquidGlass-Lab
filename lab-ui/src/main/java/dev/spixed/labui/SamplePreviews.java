@@ -5,6 +5,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.WindowInsets;
 import android.widget.FrameLayout;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import java.util.ArrayList;
@@ -43,10 +44,18 @@ final class SamplePreviews<T> {
                 yield open;
             }
             case "表单" -> {
+                LinearLayout actions = ui.row();
                 TextView open = ui.link("打开表单", accent,
                         () -> binding.showSampleForm(overlayHost, theme.get(), face, text, accent));
-                open.setMinHeight(ui.dp(48));
-                yield open;
+                actions.addView(open, ui.weight(48));
+                TextView prompt = ui.label(ThemeBinding.SAMPLE_PROMPT_TITLE, 14, accent);
+                prompt.setGravity(Gravity.CENTER);
+                prompt.setSingleLine();
+                prompt.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                prompt.setOnClickListener(v -> binding.showSamplePrompt(overlayHost, theme.get(), face, text, accent,
+                        (nameValue, favorite) -> prompt.setText(favorite ? "★ " + nameValue : nameValue)));
+                actions.addView(prompt, ui.weight(48));
+                yield actions;
             }
             case "选项行" -> binding.createSampleOptionRow(ui.host(), text, accent);
             case "输入框" -> binding.createSampleEntryField(ui.host());

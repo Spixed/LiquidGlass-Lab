@@ -27,6 +27,8 @@ public final class CardStack extends FrameLayout {
     private float startX, startY, origin;
     private boolean dragging;
     private IntConsumer change;
+    private int[] drawOrder = new int[0];
+    private float[] depths = new float[0];
 
     public CardStack(@NonNull Context context) {
         super(context);
@@ -34,6 +36,8 @@ public final class CardStack extends FrameLayout {
         slop = ViewConfiguration.get(context).getScaledTouchSlop();
         setFocusable(true);
         setClickable(true);
+        setClipChildren(false);
+        setChildrenDrawingOrderEnabled(true);
         setDescendantFocusability(FOCUS_BLOCK_DESCENDANTS);
     }
 
@@ -75,10 +79,17 @@ public final class CardStack extends FrameLayout {
     private int direction() { return getLayoutDirection() == LAYOUT_DIRECTION_RTL ? -1 : 1; }
 
     private void render(float position) {
-        for (int i = 0; i < getChildCount(); i++) {
+        int count = getChildCount();
+        if (drawOrder.length != count) {
+            drawOrder = new int[count];
+            depths = new float[count];
+        }
+        for (int i = 0; i < count; i++) {
             View card = getChildAt(i);
             float offset = i - position;
             float depth = Math.abs(offset);
+            depths[i] = depth;
+            drawOrder[i] = i;
             if (i == selected) restoreAccessibility(card);
             else if (!hidden.containsKey(card)) {
                 hidden.put(card, card.getImportantForAccessibility());
@@ -95,6 +106,26 @@ public final class CardStack extends FrameLayout {
             card.setTranslationX(direction() * getWidth() * Math.copySign(theme.get(CARD_OFFSET) * slide, offset));
             card.setAlpha(Math.min(1, 2 - depth));
         }
+        // Keep back-to-front child drawing order aligned with translationZ across all render paths.
+        for (int i = 1; i < count; i++) {
+            int key = drawOrder[i];
+            float keyDepth = depths[key];
+            int j = i - 1;
+            while (j >= 0 && depths[drawOrder[j]] < keyDepth) {
+                drawOrder[j + 1] = drawOrder[j];
+                j--;
+            }
+            drawOrder[j + 1] = key;
+        }
+        invalidate();
+    }
+
+    @Override protected int getChildDrawingOrder(int childCount, int drawingPosition) {
+        if (drawOrder.length == childCount && drawingPosition >= 0 && drawingPosition < childCount) {
+            int index = drawOrder[drawingPosition];
+            if (index >= 0 && index < childCount) return index;
+        }
+        return super.getChildDrawingOrder(childCount, drawingPosition);
     }
 
     private boolean choose(int target) {

@@ -106,10 +106,11 @@ public record GlassStyle(int percent, boolean dark, boolean immersive, boolean f
     @NonNull public Optics raised(boolean navigation, float nightAmount, @NonNull GlassTuning tuning) {
         checkNight(nightAmount);
         Optics.Profile profile = new Optics.Profile(1, tuning.value(DEPTH, percent, .42f),
-                tuning.value(REFRACTION, percent, frosted ? 0 : .16f), tuning.value(THICKNESS, percent, .7f),
+                tuning.value(REFRACTION, percent, frosted ? 0 : navigation ? .20f : .18f),
+                tuning.value(THICKNESS, percent, navigation ? .20f : .34f),
                 tuning.value(GlassTuning.Param.LIGHT_ANGLE, percent, LIGHT_ANGLE),
                 tuning.value(RIM_PIXELS, percent, 4), tuning.value(SPREAD, percent, .32f),
-                BlendMode.SRC_OVER, 0, BlendMode.SRC_OVER, navigation);
+                BlendMode.SRC_OVER, 0, BlendMode.SRC_OVER, false);
         return finish(tuning, wash(tuning, RAISED), 0, 1.06f, .78f - .16f * nightAmount, .1f, profile);
     }
 

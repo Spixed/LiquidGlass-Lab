@@ -43,9 +43,9 @@ final class StudioUi {
 
     void updateColors(boolean isNight) {
         night = isNight;
-        ink = night ? 0xfff5fbfb : 0xff102f30;
-        subtle = night ? 0xffd1e5e4 : 0xff294946;
-        accent = night ? 0xff70e6d2 : 0xff00645e;
+        ink = night ? 0xfff5f8ff : 0xff131e2c;
+        subtle = night ? 0xffd7e1ef : 0xff2f4155;
+        accent = night ? 0xff99d6ff : 0xff103e94;
     }
 
     ImageView photoView() {

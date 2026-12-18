@@ -23,8 +23,11 @@ import dev.spixed.prism.BottomFade;
 import dev.spixed.prism.ChoiceRail;
 import dev.spixed.prism.Dock;
 import dev.spixed.prism.DropRail;
+import dev.spixed.prism.EntryField;
+import dev.spixed.prism.InputPrompt;
 import dev.spixed.prism.LensButton;
 import dev.spixed.prism.Level;
+import dev.spixed.prism.OptionRow;
 import dev.spixed.prism.Pane;
 import dev.spixed.prism.Stage;
 import dev.spixed.prism.TopFade;
@@ -219,7 +222,7 @@ public class StudioTest {
             tick(55);
             assertEquals(darkAbove, android.graphics.Color.luminance(head.getCurrentTextColor()) > .5);
             assertEquals(!darkAbove, android.graphics.Color.luminance(title("材质").getCurrentTextColor()) > .5);
-            assertEquals(!darkAbove, (tabs.material().tint() & 0xffffff) == 0x071727);
+            assertEquals(darkAbove ? 0xf7f7f7 : 0x000000, tabs.material().tint() & 0xffffff);
         }
     }
 
@@ -296,7 +299,7 @@ public class StudioTest {
         assertNotNull(find(root, v -> v instanceof DropRail));
         title("材质").performClick();
         tick(12);
-        Level slider = (Level) find(root, v -> v instanceof Level);
+        Level slider = field("玻璃透明度");
         slider.setProgress(42);
         title("42%");
         title("深色").performClick();
@@ -359,7 +362,7 @@ public class StudioTest {
     @Test public void materialReadoutTracksTheRenderedSwatch() {
         title("材质").performClick();
         tick(10);
-        Level slider = (Level) find(root, v -> v instanceof Level);
+        Level slider = field("玻璃透明度");
         slider.setProgress(72);
         title("模糊半径 11 · 采样 1.00\n折射 0.215 · 厚度 0.712");
         Pane swatch = (Pane) title("桌面材质预设").getParent().getParent();
@@ -400,6 +403,245 @@ public class StudioTest {
         return level;
     }
 
+    private View described(String name) {
+        View view = find(root, v -> name.equals(v.getContentDescription()));
+        assertNotNull(name, view);
+        return view;
+    }
+
+    private android.widget.EditText input(String name) {
+        return (android.widget.EditText) described(name);
+    }
+
+    @Test public void originalGlassIsNeutralAndExistingPresetIndicesSurviveRestart() throws Exception {
+        Pane card = (Pane) title("湖畔时刻").getParent().getParent();
+        assertEquals(0xf7f7f7, card.material().tint() & 0xffffff);
+        assertEquals(0x19ffffff, card.material().profile().glaze());
+        assertEquals(1.2f, card.material().saturation(), .001);
+        assertEquals(0x256fff, ((Pane) described("暂停")).material().tint() & 0xffffff);
+        title("材质").performClick();
+        TextView original = title("原色");
+        assertTrue(original.isSelected());
+        ViewGroup presets = (ViewGroup) original.getParent();
+        assertSame(original, presets.getChildAt(0));
+        assertEquals(5, presets.getChildCount());
+        title("清透").performClick();
+        StudioLab lab = ReflectionHelpers.getField(controller.get(), "lab");
+        assertEquals(0, lab.color("preset", -1));
+        assertEquals(0xffc4edfa, lab.tuning().color(GlassTuning.Color.SURFACE));
+        // Earlier Studio builds stored the selected index and live values without a baseline.
+        var saved = controller.get().getSharedPreferences("lab-controls", 0);
+        var edit = saved.edit();
+        for (String key : saved.getAll().keySet()) if (key.startsWith("base/")) edit.remove(key);
+        edit.apply();
+        stop();
+        launch();
+        title("材质").performClick();
+        assertTrue(title("清透").isSelected());
+        title("原色").performClick();
+        title("探索").performClick();
+        assertEquals(0xf7f7f7, ((Pane) title("湖畔时刻").getParent().getParent()).material().tint() & 0xffffff);
+    }
+
+    @Test public void libraryProtectsBuiltInsAndRestoresNamedColorsAndNumbersIndependently() throws Exception {
+        title("材质").performClick();
+        title("自定义").performClick();
+        field("固定遮罩").setProgress(129);
+        title("玻璃色").performClick();
+        input("主色 AARRGGBB").setText("#FF123456");
+        title("配件色").performClick();
+        input("菜单遮罩 AARRGGBB").setText("#28561234");
+        title("另存为预设").performClick();
+        tick(60);
+        android.widget.EditText name = input("预设名称");
+        name.setText("原色");
+        title("保存").performClick();
+        assertNotNull(name.getError());
+        name.setText("湖面");
+        title("保存").performClick();
+        tick(100);
+        title("琥珀").performClick();
+        title("另存为预设").performClick();
+        tick(60);
+        input("预设名称").setText("湖面");
+        title("保存").performClick();
+        assertNotNull(input("预设名称").getError());
+        input("预设名称").setText("日落");
+        title("保存").performClick();
+        tick(100);
+        stop();
+        launch();
+        title("材质").performClick();
+        assertEquals("日落", described("管理我的主题").getStateDescription());
+        described("管理我的主题").performClick();
+        tick(60);
+        input("搜索主题预设").setText("山");
+        assertTrue(title("没有匹配的预设").isShown());
+        input("搜索主题预设").setText("湖");
+        assertFalse(title("日落").isShown());
+        assertTrue(title("湖面").isShown());
+        title("湖面").performClick();
+        tick(100);
+        StudioLab lab = ReflectionHelpers.getField(controller.get(), "lab");
+        assertEquals(129, lab.get("ALPHA", -1), 0);
+        assertEquals(0xff123456, lab.tuning().color(GlassTuning.Color.PRIMARY));
+        assertEquals(0x28561234, lab.theme().color(ComponentTheme.Color.FLYOUT_VEIL));
+        assertEquals(0xff43c8ff, lab.navigationAccent(true));
+        title("自定义").performClick();
+        field("固定遮罩").setProgress(88);
+        title("配件色").performClick();
+        input("菜单遮罩 AARRGGBB").setText("#88561234");
+        title("恢复本页默认").performClick();
+        assertEquals(0x28561234, lab.theme().color(ComponentTheme.Color.FLYOUT_VEIL));
+        assertEquals(88, lab.get("ALPHA", -1), 0);
+        described("管理我的主题").performClick();
+        tick(60);
+        described("删除预设「湖面」").performClick();
+        title("删除").performClick();
+        tick(100);
+        assertNull(lab.namedPreset(false));
+        title("我的主题 (1)");
+        assertEquals(88, lab.get("ALPHA", -1), 0);
+        title("光学").performClick();
+        title("恢复本页默认").performClick();
+        assertFalse(lab.changed("ALPHA"));
+        assertEquals(0xff123456, lab.tuning().color(GlassTuning.Color.PRIMARY));
+    }
+
+    @Test public void invalidSavedThemeDoesNotReplaceLiveValuesOrResetBaseline() throws Exception {
+        var entry = new org.json.JSONObject().put("colors", new org.json.JSONObject())
+                .put("numbers", new org.json.JSONObject().put("SATURATION", 10));
+        controller.get().getSharedPreferences("theme-presets", 0).edit().putString("错误值", entry.toString()).apply();
+        title("材质").performClick();
+        title("柔雾").performClick();
+        title("自定义").performClick();
+        field("固定遮罩").setProgress(128);
+        described("管理我的主题").performClick();
+        tick(60);
+        title("错误值").performClick();
+        assertFalse(title("错误值（无法读取）").isEnabled());
+        ((dev.spixed.prism.FormSheet) root.getChildAt(1)).dismiss();
+        tick(100);
+        StudioLab lab = ReflectionHelpers.getField(controller.get(), "lab");
+        assertEquals(128, lab.get("ALPHA", -1), 0);
+        assertNull(lab.namedPreset(false));
+        title("恢复本页默认").performClick();
+        assertTrue(title("柔雾").isSelected());
+        assertEquals(.82f, lab.get("SATURATION", 0), .001);
+    }
+
+    @Test public void previewDropsAdvanceOneStopAndReverseAtTheEnds() {
+        title("材质").performClick();
+        title("自定义").performClick();
+        title("液滴").performClick();
+        DropRail dots = (DropRail) described("交互预览");
+        assertEquals(2, dots.selected());
+        tick(152);
+        for (int next : new int[]{3, 4, 3, 2, 1, 0, 1}) {
+            assertEquals(next, dots.selected());
+            tick(132);
+        }
+    }
+
+    @Test public void galleryPausesForGesturesAndFollowsTheChosenSpring() {
+        title("材质").performClick();
+        tick(100);
+        ChoiceRail demo = (ChoiceRail) described("交互预览");
+        assertEquals(1, demo.selected());
+        StudioPreview gallery = (StudioPreview) find(root, v -> v instanceof StudioPreview);
+        Rect bounds = new Rect();
+        demo.getDrawingRect(bounds);
+        gallery.offsetDescendantRectToMyCoords(demo, bounds);
+        long now = SystemClock.uptimeMillis();
+        for (int action : new int[]{MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP}) {
+            MotionEvent event = MotionEvent.obtain(now, now, action, 30, bounds.centerY(), 0);
+            assertTrue(gallery.dispatchTouchEvent(event));
+            event.recycle();
+        }
+        tick(140);
+        assertEquals("三秒后自动恢复", title("播放").getStateDescription());
+        assertEquals(0, demo.selected());
+        tick(60);
+        assertEquals(1, demo.selected());
+        described("演示设置").performClick();
+        tick(60);
+        title("分段与导航").performClick();
+        ((dev.spixed.prism.FormSheet) root.getChildAt(1)).dismiss();
+        tick(230);
+        assertEquals(1, demo.selected());
+        title("自定义").performClick();
+        title("弹簧").performClick();
+        title("调节场景  ·  按压   ▾").performClick();
+        tick(65);
+        title("导航拖动").performClick();
+        tick(100);
+        assertTrue(described("交互预览") instanceof ChoiceRail);
+        field("导航拖动 · ω");
+        assertNull(find(root, v -> "按压 · ω".equals(v.getContentDescription())));
+    }
+
+    @Test @Config(qualifiers = "w360dp" + "-h800dp-mdpi")
+    public void translucentEditorOnPhone() { checkEditor(); }
+
+    @Test @Config(qualifiers = "w800dp" + "-h360dp-land-mdpi")
+    public void translucentEditorInLandscape() { checkEditor(); }
+
+    @Test @Config(qualifiers = "w600dp" + "-h320dp-land-night-mdpi")
+    public void translucentEditorInCompactDarkLandscape() { checkEditor(); }
+
+    private void checkEditor() {
+        title("材质").performClick();
+        tick(10);
+        StudioEditorPanel panel = (StudioEditorPanel) find(root, v -> v instanceof StudioEditorPanel);
+        Pane glass = (Pane) panel.getChildAt(0);
+        assertNull(panel.getChildAt(1).getBackground());
+        assertTrue(glass.material().blur() > 0);
+        assertTrue((glass.material().tint() >>> 24) < 200);
+        assertTrue((glass.material().tint() >>> 24) > 0);
+        assertTrue(described("交互预览") instanceof ChoiceRail);
+        assertTrue(described("预览导航") instanceof ChoiceRail);
+        assertTrue(described("预览液滴") instanceof DropRail);
+        field("预览滑杆");
+        title("按住拖动");
+        title("停靠面板");
+        title("自定义").performClick();
+        tick(10);
+        assertTrue(described("交互预览") instanceof Stage);
+        View preview = described("交互预览");
+        Rect before = new Rect();
+        assertTrue(preview.getGlobalVisibleRect(before));
+        assertEquals(preview.getHeight(), before.height());
+        ChoiceRail navigation = (ChoiceRail) title("材质").getParent();
+        ScrollView scroll = ReflectionHelpers.getField(controller.get(), "scroll");
+        assertEquals(root.getWidth() >= 600, navigation.isVertical());
+        if (navigation.isVertical()) {
+            assertTrue(navigation.getRight() < before.left);
+            assertTrue(before.right <= scroll.getLeft());
+        } else {
+            assertTrue(before.bottom <= scroll.getTop());
+            assertTrue(scroll.getBottom() <= navigation.getTop());
+        }
+        assertTrue(glass.getHeight() <= root.getHeight() + 80);
+        assertTrue(panel.getHeight() > glass.getHeight());
+        field("固定遮罩").setProgress(255);
+        assertTrue((glass.material().tint() >>> 24) < 200);
+        scroll.scrollTo(0, panel.getHeight() / 2);
+        tick(10);
+        Rect visible = new Rect();
+        assertTrue(glass.getGlobalVisibleRect(visible));
+        assertTrue(visible.height() >= Math.min(scroll.getHeight(), panel.getHeight() / 2));
+        Rect after = new Rect();
+        assertTrue(preview.getGlobalVisibleRect(after));
+        assertEquals(before, after);
+        title("玻璃色").performClick();
+        tick(8);
+        assertTrue(input("主色 AARRGGBB").isShown());
+        title("收起参数").performClick();
+        tick(10);
+        assertTrue(described("交互预览") instanceof ChoiceRail);
+        assertTrue(described("预览导航") instanceof ChoiceRail);
+    }
+
     @Test public void presetsAndEditorUpdateLiveOpticsAndViewportWithoutRebuildingThePage() {
         title("材质").performClick();
         tick(10);
@@ -407,6 +649,7 @@ public class StudioTest {
         Level transparency = field("玻璃透明度");
         transparency.setProgress(42);
         title("自定义").performClick();
+        title("光影").performClick();
         int i = 0;
         for (String name : new String[]{"清透", "柔雾", "琥珀", "夜阑"}) {
             title(name).performClick();
@@ -432,7 +675,9 @@ public class StudioTest {
         int gap = ((ViewGroup.MarginLayoutParams) tabs.getLayoutParams()).bottomMargin;
         int clearance = gap + tabs.getHeight() + Math.round(42 * density);
         View content = ReflectionHelpers.getField(controller.get(), "content");
-        assertEquals(clearance, content.getPaddingBottom());
+        ScrollView scroll = (ScrollView) content.getParent();
+        assertEquals(clearance + Math.round(8 * density), content.getPaddingBottom()
+                + ((ViewGroup.MarginLayoutParams) scroll.getLayoutParams()).bottomMargin);
         assertEquals(clearance, find(root, v -> v instanceof BottomFade).getHeight());
         title("已自动保存");
         title("探索").performClick();
@@ -446,9 +691,10 @@ public class StudioTest {
         tick(4);
         assertEquals(175, tabs.material().profile().angle(), 0);
         title("光学").performClick();
+        title("光影").performClick();
         title("恢复本页默认").performClick();
-        assertEquals(315, tabs.material().profile().angle(), 0);
-        assertEquals(56, tabs.componentTheme().get(ComponentTheme.Key.RAIL_HEIGHT), 0);
+        assertEquals(150, tabs.material().profile().angle(), 0);
+        assertEquals(60, tabs.componentTheme().get(ComponentTheme.Key.RAIL_HEIGHT), 0);
         assertEquals(42, field("玻璃透明度").getProgress());
     }
 
@@ -470,15 +716,89 @@ public class StudioTest {
         field("明暗过渡 · X₁").setProgress(73);
         assertEquals(.73f, lab.theme().toneEase().x1(), .001);
         title("选择栏").performClick();
-        for (String name : new String[]{"栏高", "导航内边距", "导航字号", "图标大小"}) {
+        field("栏高").setProgress(0);
+        title("导航").performClick();
+        for (String name : new String[]{"导航内边距", "导航字号", "图标大小"}) {
             Level value = field(name);
-            value.setProgress(name.equals("栏高") ? 0 : value.getMax());
+            value.setProgress(value.getMax());
         }
         tick(6);
         ChoiceRail tabs = (ChoiceRail) title("材质").getParent();
         assertTrue(tabs.getChildAt(0).getHeight() > 0);
         assertEquals(36, tabs.componentTheme().get(ComponentTheme.Key.RAIL_HEIGHT), 0);
         title("恢复本页默认").performClick();
+    }
+
+    @Test @Config(qualifiers = "w360dp" + "-h800dp-mdpi")
+    public void keyboardKeepsThePreviewInputAttachedAndTheAlbumPromptAcceptsEdits() {
+        title("材质").performClick();
+        title("自定义").performClick();
+        title("输入框").performClick();
+        tick(6);
+        EntryField field = (EntryField) described("交互预览");
+        assertTrue(field.input().requestFocus());
+        field.input().setText("湖");
+        java.util.concurrent.atomic.AtomicInteger detaches = new java.util.concurrent.atomic.AtomicInteger();
+        field.input().addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override public void onViewAttachedToWindow(View view) { }
+            @Override public void onViewDetachedFromWindow(View view) { detaches.incrementAndGet(); }
+        });
+        android.view.WindowInsets keyboard = new android.view.WindowInsets.Builder()
+                .setInsets(android.view.WindowInsets.Type.ime(), android.graphics.Insets.of(0, 0, 0, 320)).build();
+        root.dispatchApplyWindowInsets(keyboard);
+        tick(6);
+        assertSame(field.input(), root.findFocus());
+        assertEquals(0, detaches.get());
+        field.input().append("畔");
+        assertEquals("湖畔", field.input().getText().toString());
+        root.dispatchApplyWindowInsets(new android.view.WindowInsets.Builder().build());
+        tick(5);
+        title("表单").performClick();
+        TextView open = title("新建相册");
+        open.performClick();
+        tick(60);
+        InputPrompt prompt = (InputPrompt) find(root, view -> view instanceof InputPrompt);
+        assertSame(prompt.input(), root.findFocus());
+        assertEquals("新建相册", prompt.input().getText().toString());
+        assertEquals(0, prompt.input().getSelectionStart());
+        assertEquals(4, prompt.input().getSelectionEnd());
+        prompt.input().setText("湖畔");
+        title("添加到常用相册").performClick();
+        prompt.input().onEditorAction(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
+        tick(90);
+        assertNull(prompt.getParent());
+        assertEquals("★ 湖畔", open.getText().toString());
+    }
+
+    private static void assertGlass(Pane pane) {
+        assertNotNull(pane.material().profile());
+        assertTrue(pane.material().profile().refraction() > .1f);
+        assertTrue(pane.material().profile().depth() > 0);
+        assertTrue(pane.material().shine() > 0);
+        int alpha = pane.material().tint() >>> 24;
+        assertTrue(alpha > 0 && alpha < 200);
+    }
+
+    @Test public void detailComponentsUseTranslucentRefractiveSurfaces() {
+        title("材质").performClick();
+        title("自定义").performClick();
+        title("输入框").performClick();
+        EntryField entry = (EntryField) described("交互预览");
+        assertGlass(entry.surface());
+        assertNull(entry.input().getBackground());
+        title("卡片").performClick();
+        ViewGroup stack = (ViewGroup) described("交互预览");
+        assertEquals(3, stack.getChildCount());
+        for (int i = 0; i < stack.getChildCount(); i++) assertGlass((Pane) stack.getChildAt(i));
+        assertNotEquals(((Pane) stack.getChildAt(0)).material().tint(), ((Pane) stack.getChildAt(1)).material().tint());
+        title("提示").performClick();
+        title("显示短提示").performClick();
+        assertGlass((dev.spixed.prism.Notice) root.getChildAt(1));
+        title("表单").performClick();
+        title("新建相册").performClick();
+        InputPrompt prompt = (InputPrompt) root.getChildAt(1);
+        assertGlass(prompt.surface());
+        assertGlass(prompt.field().surface());
     }
 
     @Test public void menuPreviewUsesTheEditedPrismTheme() {
@@ -494,10 +814,34 @@ public class StudioTest {
         tick(80);
         dev.spixed.prism.Flyout menu = (dev.spixed.prism.Flyout) find(root, v -> v instanceof dev.spixed.prism.Flyout);
         assertEquals(212, menu.surface().getWidth());
+        assertGlass(menu.surface());
         assertEquals(0x30506070, menu.surface().componentTheme().color(ComponentTheme.Color.FLYOUT_VEIL));
         menu.dismiss();
         tick(100);
         assertNull(menu.getParent());
+    }
+
+    @Test public void sampleFormKeepsRadioAndSwitchBehaviorAndDismissesOnDone() {
+        title("材质").performClick();
+        title("自定义").performClick();
+        title("表单").performClick();
+        title("打开表单").performClick();
+        tick(80);
+        assertGlass(((dev.spixed.prism.FormSheet) root.getChildAt(1)).surface());
+        OptionRow name = (OptionRow) title("按名称");
+        OptionRow time = (OptionRow) title("按时间");
+        OptionRow details = (OptionRow) title("显示说明");
+        assertTrue(name.isChecked());
+        assertFalse(time.isChecked());
+        assertTrue(details.isChecked());
+        time.performClick();
+        details.performClick();
+        assertFalse(name.isChecked());
+        assertTrue(time.isChecked());
+        assertFalse(details.isChecked());
+        title("完成").performClick();
+        tick(100);
+        assertNull(find(root, v -> v instanceof dev.spixed.prism.FormSheet));
     }
 
     @Test public void colorInputValidatesAndEveryGroupCanRebind() {
@@ -532,11 +876,14 @@ public class StudioTest {
         StudioLab lab = ReflectionHelpers.getField(controller.get(), "lab");
         GlassStyle style = new GlassStyle(50, false, true, false);
         GlassStyle.Role role = GlassStyle.Role.BUTTON;
-        float base = style.forRole(role).blur();
+        GlassTuning original = lab.tuning();
+        float base = style.forRole(role, original).blur();
+        title("进度").performClick();
         field("半径进度幂次").setProgress(35);
         field("遮罩进度幂次").setProgress(35);
         assertTrue(style.forRole(role, lab.tuning()).blur() > base);
-        assertTrue((style.forRole(role, lab.tuning()).tint() >>> 24) > (style.forRole(role).tint() >>> 24));
+        assertTrue((style.forRole(role, lab.tuning()).tint() >>> 24) > (style.forRole(role, original).tint() >>> 24));
+        title("基础").performClick();
         field("固定半径").setProgress(36);
         field("固定遮罩").setProgress(123);
         assertEquals(18, style.forRole(role, lab.tuning()).blur(), 0);
@@ -553,15 +900,19 @@ public class StudioTest {
         title("材质").performClick();
         title("自定义").performClick();
         assertEquals(24, field("预览半径").getProgress());
+        assertEquals(123, field("固定遮罩").getProgress());
+        title("恢复本页默认").performClick();
+        assertEquals("自动", field("固定遮罩").getStateDescription());
+        title("进度").performClick();
         assertEquals(35, field("半径进度幂次").getProgress());
         assertEquals(35, field("遮罩进度幂次").getProgress());
-        assertEquals(123, field("固定遮罩").getProgress());
         title("恢复本页默认").performClick();
         StudioLab restored = ReflectionHelpers.getField(controller.get(), "lab");
         assertEquals(80, restored.theme().get(ComponentTheme.Key.RAIL_HEIGHT), 0);
-        assertEquals(style.forRole(role), style.forRole(role, restored.tuning()));
-        assertEquals(style.swatch(1), style.swatch(1, restored.tuning()));
-        for (GlassTuning.Param channel : GlassTuning.Param.values()) assertFalse(restored.changed(channel.name()));
+        assertEquals(style.forRole(role, original), style.forRole(role, restored.tuning()));
+        assertEquals(style.swatch(1, original), style.swatch(1, restored.tuning()));
+        assertFalse(restored.changed("PREVIEW_PIXELS"));
+        assertFalse(restored.changed("ALPHA"));
     }
 
     @Test public void cancellingAnOpticalDragKeepsTheChannelAutomatic() {

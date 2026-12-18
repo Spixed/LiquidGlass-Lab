@@ -37,7 +37,10 @@ final class Spring implements Choreographer.FrameCallback, View.OnAttachStateCha
 
     void tune(MotionTheme.Role role) {
         this.role = role;
-        MotionSpec next = theme.spec(role);
+        tune(theme.spec(role));
+    }
+
+    void tune(MotionSpec next) {
         if (response == next) return;
         response = next;
         decay = next.omega() * next.zeta();

@@ -18,6 +18,7 @@ import java.util.Locale;
 import java.util.function.IntConsumer;
 
 import dev.spixed.atelier.Mark.Kind;
+import dev.spixed.labui.ResponsePlot;
 import dev.spixed.motion.ChoiceRail;
 import dev.spixed.motion.ComponentTheme;
 import dev.spixed.motion.Dock;
@@ -188,7 +189,7 @@ final class AtelierPages {
 
     void updateResponse(ResponseSummary summary, AtelierLab lab) {
         var spec = lab.theme().motion().spec(MotionTheme.Role.SELECT);
-        summary.plot().bind(spec, ui.accent, ui.quiet, ui.track);
+        summary.plot().bind(spec.omega(), spec.zeta(), ui.accent, ui.quiet, ui.track);
         summary.dampingLabel().setText(String.format(Locale.ROOT, "阻尼比 %.2f", spec.zeta()));
         String description = switch (lab.color("preset", -1)) {
             case 4 -> "起步快、回摆小，适合频繁切换。";

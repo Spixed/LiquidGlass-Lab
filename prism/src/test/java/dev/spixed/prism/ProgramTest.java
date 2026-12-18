@@ -264,6 +264,7 @@ public class ProgramTest {
         screen.setPosition(0, 0, 360, 52);
         for (boolean nav : new boolean[]{true, false}) {
             ChoiceRail bar = new ChoiceRail(context, "A", "B", "C");
+            if (nav) bar.icon(0, new android.graphics.drawable.ColorDrawable());
             bar.picture(Bitmap.createBitmap(360, 52, Bitmap.Config.ARGB_8888));
             bar.material(theme.forRole(nav ? GlassStyle.Role.NAVIGATION : GlassStyle.Role.SEGMENTS));
             bar.palette(0xffffffff, 0xff70e6d2, theme.raised(nav));
@@ -280,6 +281,9 @@ public class ProgramTest {
                 OpticalStack raised = ReflectionHelpers.getField(bar.lens, "stack");
                 assertTrue(raised.recorded());
                 assertTrue(base.backing().hasDisplayList());
+                int surface = ReflectionHelpers.getField(base, "surfaceAlpha");
+                assertTrue(surface >= 190);
+                assertEquals(nav, surface < 255);
                 bar.lens.contact(0, 32, 18);
                 bar.lens.onDraw(screen.beginRecording());
                 screen.endRecording();
@@ -287,6 +291,35 @@ public class ProgramTest {
                 base.backing().discardDisplayList();
             }
         }
+    }
+
+    @Test @Config(shadows = RecordingOnly.class)
+    public void risingPromptKeepsOneFilterApertureAndAQuarterSizeLiveSource() {
+        android.content.Context context = RuntimeEnvironment.getApplication();
+        Stage root = new Stage(context);
+        root.addView(new android.view.View(context));
+        InputPrompt prompt = new InputPrompt(root, ComponentTheme.defaults(), "New", 0xfff6fafc, 0xff131e2c, 0xff103e94);
+        prompt.show();
+        root.layout(0, 0, 360, 720);
+        root.plate.setPosition(0, 0, 360, 720);
+        root.plate.beginRecording().drawColor(0xff446677);
+        root.plate.endRecording();
+        Pane panel = prompt.surface();
+        panel.layout(18, 420, 342, 680);
+        RenderNode screen = new RenderNode("test");
+        screen.setPosition(0, 0, 360, 720);
+        RecordingOnly.bindings = 0;
+        int initial = 0;
+        for (int offset : new int[]{300, 180, 90, 0}) {
+            panel.setTranslationY(offset);
+            panel.onDraw(screen.beginRecording());
+            screen.endRecording();
+            if (initial == 0) initial = RecordingOnly.bindings;
+            assertTrue(initial > 1);
+            assertEquals(initial, RecordingOnly.bindings);
+        }
+        assertEquals(90, root.reducedPlate().getWidth());
+        assertEquals(180, root.reducedPlate().getHeight());
     }
 
     @Test public void presetRadiiAndMasksAtDefaultTransparency() {
@@ -301,7 +334,13 @@ public class ProgramTest {
         assertEquals(12.16f, card.blur() * 3.5f * card.profile().sampling(), .01f);
         assertEquals(0, light.raised(true).blur(), 0);
         assertEquals(1, light.raised(true).profile().sampling(), 0);
-        assertEquals(.16f, light.raised(true).profile().refraction(), .0001f);
+        assertEquals(.20f, light.raised(true).profile().refraction(), .0001f);
+        assertEquals(.18f, light.raised(false).profile().refraction(), .0001f);
+        assertEquals(.20f, light.raised(true).profile().thickness(), .0001f);
+        assertEquals(.34f, light.raised(false).profile().thickness(), .0001f);
+        assertFalse(light.raised(true).profile().continuous());
+        assertFalse(light.raised(false).profile().continuous());
+        assertEquals(0, new GlassStyle(60, false, true, true).raised(true).profile().refraction(), 0);
         GlassStyle dark = new GlassStyle(60, true, true, false);
         assertEquals(0x3a071727, dark.forRole(GlassStyle.Role.CARD).tint());
         assertEquals(0x46405c78, dark.forRole(GlassStyle.Role.BUTTON).profile().glaze());
@@ -618,7 +657,8 @@ public class ProgramTest {
         assertTrue("Expected SOURCE_MANIFEST at " + manifest.getAbsolutePath(), manifest.isFile());
         java.util.List<String> entries = java.nio.file.Files.readAllLines(manifest.toPath())
                 .stream().filter(line -> !line.isBlank() && !line.startsWith("#")).toList();
-        assertEquals(20, entries.size());
+        assertEquals(21, entries.size());
+        assertTrue(entries.stream().anyMatch(line -> line.endsWith(" InputPrompt.java")));
         for (String entry : entries) {
             String[] parts = entry.split("\\s+");
             assertEquals(2, parts.length);

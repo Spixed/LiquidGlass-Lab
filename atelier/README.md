@@ -25,7 +25,8 @@
 | `AtelierDock.java` | 三档停靠面板及其宽屏分栏、滑动渐显编排 |
 | `MotionPreviewController.java` | 六控件交互预览轮播、触摸中断与 3 秒倒计时恢复 |
 | `PresetBook.java` | 个人配色 / 动效预设的保存、搜索、卡片预览与删除 |
-| `Ink.java` / `ColorMixer.java` / `PaletteRail.java` / `Poster.java` / `ResponsePlot.java` / `Mark.java` | 配色模型、HSV 调色器、分屏对比条与 Canvas 矢量插画/图标 |
+| `Ink.java` / `ColorMixer.java` / `PaletteRail.java` / `Poster.java` / `Mark.java` | 配色模型、HSV 调色器、分屏对比条与 Canvas 矢量插画/图标 |
+| `:lab-ui` 中的 `ResponsePlot.java` | 两个示例共用的切换响应曲线 |
 
 ## 相关文档
 

@@ -13,6 +13,7 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import dev.spixed.labui.ResponsePlot;
 import dev.spixed.motion.CardStack;
 import dev.spixed.motion.ComponentTheme;
 import dev.spixed.motion.EntryField;
@@ -147,11 +148,11 @@ final class PresetBook {
             addPalette(form.content(), ink, dp48);
         } else {
             ComponentTheme theme = lab.theme();
-            double damping = theme.motion().spec(MotionTheme.Role.SELECT).zeta();
+            var spring = theme.motion().spec(MotionTheme.Role.SELECT);
             form.group(String.format(java.util.Locale.ROOT, "栏高 %.0f dp   ·   切换阻尼比 %.2f",
-                    theme.get(ComponentTheme.Key.RAIL_HEIGHT), damping));
+                    theme.get(ComponentTheme.Key.RAIL_HEIGHT), spring.zeta()));
             ResponsePlot plot = new ResponsePlot(host);
-            plot.bind(theme.motion().spec(MotionTheme.Role.SELECT), library.getCurrentTextColor(), text,
+            plot.bind(spring.omega(), spring.zeta(), library.getCurrentTextColor(), text,
                     Ink.mix(background, text, .08f));
             int plotHeight = Math.min(dp48 * 2, Math.max(dp48, root.getHeight() - dp48 * 6));
             form.content().addView(plot, -1, plotHeight);

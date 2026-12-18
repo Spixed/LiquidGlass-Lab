@@ -9,13 +9,14 @@ import android.widget.FrameLayout;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-/** Opaque rounded surface. Pressing changes the pigment and raises the paper edge. */
+/** Rounded surface. Pressing changes the pigment and raises the paper edge. */
 public class Pane extends FrameLayout {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final float dp;
     private float radius = Float.MAX_VALUE;
     private int resting, pressed, edge;
     private float pressure;
+    private int opacity = 255;
 
     private ComponentTheme theme = ComponentTheme.defaults();
 
@@ -39,12 +40,21 @@ public class Pane extends FrameLayout {
         else colors(0xfffffefa, 0xffffe6d2, 0xffddd7ce);
     }
 
-    void overlayColor(int color) { colors(color, color, 0); }
+    void overlayColor(int color) {
+        colors(color, color, 0);
+        if (this instanceof Notice) opacity = Math.round(Color.alpha(color) * .88f);
+    }
+
+    void fieldColor(int color) {
+        colors(color, color, 0);
+        opacity = Math.round(Color.alpha(color) * .78f);
+    }
 
     public final void colors(int normal, int active, int border) {
         resting = normal | Color.BLACK;
         pressed = active | Color.BLACK;
         edge = border;
+        opacity = 255;
         invalidate();
     }
 
@@ -75,6 +85,7 @@ public class Pane extends FrameLayout {
             canvas.drawRoundRect(0, offset, w, h + offset, r, r, paint);
         }
         paint.setColor(mix(resting, pressed, pressure));
+        paint.setAlpha(opacity);
         canvas.drawRoundRect(0, 0, w, h, r, r, paint);
     }
 

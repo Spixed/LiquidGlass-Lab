@@ -62,11 +62,16 @@ final class StudioPages {
         void setTheme(int value);
         void openDock(Dock.Stop stop);
         void resetSettings();
+        void onPreviewChange();
     }
 
     private final StudioUi ui;
     private final Host host;
     private ValueAnimator focus;
+    private StudioPreview preview;
+    private StudioEditorPanel previewCard;
+
+    View previewCard() { return previewCard; }
 
     StudioPages(StudioUi ui, Host host) {
         this.ui = ui;
@@ -76,6 +81,15 @@ final class StudioPages {
     void cancelAnimations() {
         if (focus != null) focus.cancel();
         focus = null;
+        if (preview != null) preview.stop();
+        preview = null;
+        previewCard = null;
+    }
+
+    void playback(boolean resumed) {
+        if (preview == null) return;
+        if (resumed) preview.syncPlayback();
+        else preview.stop();
     }
 
     void buildExplore(LinearLayout content) {
@@ -182,18 +196,22 @@ final class StudioPages {
     }
 
     Runnable buildSettings(LinearLayout content) {
-        Stage scene = ui.photoStage(true, host::lake, host.bindings());
-        LensButton preview = ui.button("拖动预览", v -> v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK),
-                host::styleSheet, host::tuning, host.bindings());
-        TextView caption = (TextView) preview.getChildAt(0);
-        caption.setTextColor(0xfffcffff);
-        caption.setShadowLayer(2 * ui.dp, 0, ui.dp, 0xe0001826);
-        scene.addView(preview, new FrameLayout.LayoutParams(ui.px(122), ui.px(54), Gravity.CENTER));
-        scene.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) ->
-                preview.dragWithin(Math.max(0, (r - l) / ui.dp * .5f - 75), 16));
+        preview = new StudioPreview(ui, host);
+        preview.setPadding(ui.px(12), ui.px(4), ui.px(12), ui.px(12));
+        previewCard = new StudioEditorPanel(ui, preview);
+        StudioPresets presets = new StudioPresets(ui, host);
+        View controls = host.lab().motionPanel(ui.night, ui.ink, ui.accent, null, presets.actions(), group -> {
+            preview.show(group);
+            if (previewCard.isAttachedToWindow()) host.onPreviewChange();
+        });
+        StudioEditorPanel surface = new StudioEditorPanel(ui, controls);
+        host.bindings().add(() -> surface.update(host.styleSheet(), host.tuning()));
+        host.bindings().add(() -> previewCard.update(host.styleSheet(), host.tuning()));
+        host.bindings().add(preview::update);
+        host.bindings().add(presets::refresh);
         LinearLayout.LayoutParams editor = ui.spaced(0);
         editor.leftMargin = editor.rightMargin = -ui.px(14);
-        content.addView(host.lab().panel(ui.night, ui.ink, ui.accent, scene), editor);
+        content.addView(surface, editor);
 
         LinearLayout title = ui.row();
         title.addView(ui.text("通透材质", 24, true), ui.weight());

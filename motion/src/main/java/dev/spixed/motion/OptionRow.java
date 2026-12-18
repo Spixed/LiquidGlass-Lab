@@ -26,7 +26,7 @@ public final class OptionRow extends TextView implements Checkable {
     private final float dp;
     private ComponentTheme theme;
     private int accent = 0xff3069c7;
-    private boolean checked;
+    private boolean checked, leading;
 
     public OptionRow(@NonNull Context context, @NonNull String label, @NonNull Kind kind) {
         super(context);
@@ -49,11 +49,28 @@ public final class OptionRow extends TextView implements Checkable {
         press.theme(theme.motion());
         setTextSize(theme.get(OPTION_TEXT));
         setMinHeight(Math.round(theme.get(OPTION_HEIGHT) * dp));
-        float start = theme.get(OPTION_PADDING);
-        float end = kind == Kind.ACTION ? start : kind == Kind.SWITCH ? 72 : 50;
-        setPaddingRelative(Math.round(start * dp), Math.round(9 * dp), Math.round(end * dp), Math.round(9 * dp));
+        updatePadding();
         Drawable image = getCompoundDrawablesRelative()[0];
         if (image != null) icon(image);
+        invalidate();
+    }
+
+    private void updatePadding() {
+        float start = leading ? 36 : theme.get(OPTION_PADDING);
+        float end = leading ? theme.get(OPTION_PADDING) : kind == Kind.ACTION ? start : kind == Kind.SWITCH ? 72 : 50;
+        setPaddingRelative(Math.round(start * dp), Math.round(9 * dp), Math.round(end * dp), Math.round(9 * dp));
+    }
+
+    void leading() {
+        leading = true;
+        updatePadding();
+        invalidate();
+    }
+
+    void checkImmediate(boolean value) {
+        checked = value;
+        amount.place(value ? 1 : 0);
+        setSelected(value);
         invalidate();
     }
 
@@ -126,10 +143,10 @@ public final class OptionRow extends TextView implements Checkable {
         super.onDraw(canvas);
         if (action) return;
         boolean toggle = kind == Kind.SWITCH;
-        float end = (toggle ? 34 : 25) * dp;
+        float offset = leading ? 14 * dp : (toggle ? 34 : 25) * dp;
         int save = canvas.save();
         boolean rtl = getLayoutDirection() == LAYOUT_DIRECTION_RTL;
-        canvas.translate(rtl ? end : getWidth() - end, getHeight() * .5f);
+        canvas.translate((leading != rtl) ? offset : getWidth() - offset, getHeight() * .5f);
         float scale = dp * (1 + .08f * push);
         canvas.scale(scale, scale);
         paint.setColor(getCurrentTextColor());

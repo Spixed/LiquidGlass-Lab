@@ -1,4 +1,4 @@
-package dev.spixed.atelier;
+package dev.spixed.labui;
 
 import android.animation.ValueAnimator;
 import android.content.Context;
@@ -7,19 +7,17 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.view.View;
 
-import dev.spixed.motion.MotionSpec;
-
 /** Unit step from rest. Keeping both axes fixed makes the five presets comparable. */
-final class ResponsePlot extends View {
+public final class ResponsePlot extends View {
     private static final int DURATION = 600;
     private final Paint brush = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path curve = new Path();
     private final ValueAnimator playhead = ValueAnimator.ofFloat(0, 1);
     private final float dp;
     private int stroke, text, grid;
-    private MotionSpec spec;
+    private double omega, zeta;
 
-    ResponsePlot(Context context) {
+    public ResponsePlot(Context context) {
         super(context);
         dp = getResources().getDisplayMetrics().density;
         brush.setStrokeCap(Paint.Cap.ROUND);
@@ -29,17 +27,18 @@ final class ResponsePlot extends View {
         playhead.addUpdateListener(frame -> invalidate());
     }
 
-    void bind(MotionSpec spec, int stroke, int text, int grid) {
-        if (!spec.equals(this.spec)) stop();
-        this.spec = spec;
+    public void bind(double omega, double zeta, int stroke, int text, int grid) {
+        if (omega != this.omega || zeta != this.zeta) stop();
+        this.omega = omega;
+        this.zeta = zeta;
         this.stroke = stroke;
         this.text = text;
         this.grid = grid;
         invalidate();
     }
 
-    void replay() { playhead.start(); }
-    void stop() { playhead.cancel(); invalidate(); }
+    public void replay() { playhead.start(); }
+    public void stop() { playhead.cancel(); invalidate(); }
 
     @Override protected void onDetachedFromWindow() {
         stop();
@@ -47,9 +46,9 @@ final class ResponsePlot extends View {
     }
 
     private float progress(float time) {
-        double phase = spec.omega() * time * DURATION / 1000;
-        double decay = phase * spec.zeta();
-        double angle = phase * Math.sqrt(1 - spec.zeta() * spec.zeta());
+        double phase = omega * time * DURATION / 1000;
+        double decay = phase * zeta;
+        double angle = phase * Math.sqrt(1 - zeta * zeta);
         double sinc = angle == 0 ? 1 : Math.sin(angle) / angle;
         return (float) (1 - Math.exp(-decay) * (Math.cos(angle) + decay * sinc));
     }

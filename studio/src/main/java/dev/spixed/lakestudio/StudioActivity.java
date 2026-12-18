@@ -13,6 +13,7 @@ import android.os.Bundle;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
@@ -69,7 +70,8 @@ public final class StudioActivity extends Activity {
     private final Runnable readBars = this::sampleBars;
     private boolean pendingSample;
     private Landscape sky;
-    private ScrollView scroll;
+    private ScrollView scroll, leading;
+    private int keyboard;
     private LinearLayout content, head;
     private ImageView sheetPicture;
     private ChoiceRail tabs;
@@ -113,17 +115,22 @@ public final class StudioActivity extends Activity {
         setContentView(root);
         getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, back);
         head.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
-            if (b != ob) alignScroll(b);
+            if (b != ob) position();
         });
         syncTheme();
         buildPage();
         root.setOnApplyWindowInsetsListener((view, insets) -> {
-            safe = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
-            position();
+            Insets nextSafe = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+            int nextKeyboard = insets.getInsets(WindowInsets.Type.ime()).bottom;
+            boolean safeChanged = !safe.equals(nextSafe);
+            boolean keyboardChanged = keyboard != nextKeyboard;
+            safe = nextSafe;
+            keyboard = nextKeyboard;
+            if (safeChanged || (keyboardChanged && !overlayOpen())) position();
             return insets;
         });
         root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
-            if (r - l != or - ol) position();
+            if (r - l != or - ol || b - t != ob - ot) position();
         });
         preparePhoto();
         if (state != null && state.getInt("stop") != 0) {
@@ -154,6 +161,8 @@ public final class StudioActivity extends Activity {
         Stage background = new Stage(this);
         background.cacheSource(true);
         landscape = new Stage(this);
+        // Clip the two scrolling viewports independently, including during glass source capture.
+        landscape.setClipChildren(true);
         sky = new Landscape(this);
         landscape.addView(sky, ui.fill());
         scroll = new ScrollView(this);
@@ -163,6 +172,11 @@ public final class StudioActivity extends Activity {
         content = ui.column();
         scroll.addView(content, new ScrollView.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
         landscape.addView(scroll, ui.fill());
+        leading = new ScrollView(this);
+        leading.setVerticalScrollBarEnabled(false);
+        leading.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        leading.setVisibility(View.GONE);
+        landscape.addView(leading, ui.fill());
         // Sample the raw scene for contrast. The two bars and the page share the same fades.
         background.addView(landscape, ui.fill());
         bottomVeil = new BottomFade(this);
@@ -189,6 +203,18 @@ public final class StudioActivity extends Activity {
         pages.addView(tabs, new FrameLayout.LayoutParams(
                 MATCH_PARENT, ui.px(lab.theme().get(ComponentTheme.Key.RAIL_HEIGHT)), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
         root.addView(pages, ui.fill());
+        root.setOnHierarchyChangeListener(new ViewGroup.OnHierarchyChangeListener() {
+            @Override public void onChildViewAdded(View parent, View child) {
+                if (child instanceof Overlay) animateScene();
+            }
+
+            @Override public void onChildViewRemoved(View parent, View child) {
+                if (child instanceof Overlay) {
+                    animateScene();
+                    position();
+                }
+            }
+        });
     }
 
     private StudioPages.Host pageHost() {
@@ -218,6 +244,11 @@ public final class StudioActivity extends Activity {
             @Override public void setDrop(int value) { drop = value; }
             @Override public void openDock(Dock.Stop stop) { open(stop); }
             @Override public void resetSettings() { reset(); }
+            @Override public void onPreviewChange() {
+                position();
+                leading.scrollTo(0, 0);
+                if (!lab.compactPreview()) scroll.scrollTo(0, 0);
+            }
             @Override public void setPercent(int value, boolean livePreviewOnly) {
                 percent = value;
                 if (livePreviewOnly) {
@@ -250,26 +281,100 @@ public final class StudioActivity extends Activity {
 
     private void position() {
         discardPreparedDock();
-        int side = Math.max(ui.px(24), (root.getWidth() - safe.left - safe.right - ui.px(632)) / 2);
-        head.setPadding(side + safe.left, safe.top + ui.px(12), side + safe.right, ui.px(12));
-        head.setMinimumHeight(safe.top + ui.px(72));
+        int width = root.getWidth() - safe.left - safe.right;
+        boolean wide = width >= ui.px(600);
         int height = ui.px(lab.theme().get(ComponentTheme.Key.RAIL_HEIGHT));
+        int rail = wide ? height + ui.px(14) : 0;
+        int side = Math.max(ui.px(24), (width - rail - ui.px(wide && page == 2 ? 1100 : 632)) / 2);
+        int start = root.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL ? safe.right : safe.left;
+        int end = safe.left + safe.right - start;
+        head.setPaddingRelative(start + rail + side, safe.top + ui.px(12), end + side, ui.px(12));
+        head.setMinimumHeight(safe.top + ui.px(72));
         int gap = safe.bottom + Math.max(ui.px(10), height / 5);
-        int tail = gap + height + ui.px(page == 0 ? 24 : 42);
-        content.setPadding(side + safe.left, content.getPaddingTop(), side + safe.right, tail);
-        alignScroll(Math.max(head.getHeight(), head.getMinimumHeight()));
-        FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) tabs.getLayoutParams();
-        params.height = height;
-        params.setMargins(side - ui.px(4) + safe.left, 0, side - ui.px(4) + safe.right, gap);
+        int top = Math.max(head.getHeight(), head.getMinimumHeight());
+        tabs.setVertical(wide);
+        tabs.setVisibility(keyboard > 0 ? View.GONE : View.VISIBLE);
+        FrameLayout.LayoutParams params;
+        if (wide) {
+            int available = Math.max(1, root.getHeight() - safe.top - safe.bottom - ui.px(28));
+            int length = Math.min(available, Math.max(ui.px(156), ui.px(3 * lab.theme().get(ComponentTheme.Key.ITEM_WIDTH))));
+            params = new FrameLayout.LayoutParams(height, length, Gravity.START | Gravity.CENTER_VERTICAL);
+            params.setMarginStart(start + ui.px(12));
+            params.topMargin = safe.top;
+            params.bottomMargin = safe.bottom;
+        } else {
+            params = new FrameLayout.LayoutParams(MATCH_PARENT, height, Gravity.BOTTOM);
+            params.setMargins(side - ui.px(4) + safe.left, 0, side - ui.px(4) + safe.right, gap);
+        }
         tabs.setLayoutParams(params);
-        bottomVeil.getLayoutParams().height = gap + params.height + ui.px(42);
+        bottomVeil.setVisibility(wide ? View.GONE : View.VISIBLE);
+        bottomVeil.getLayoutParams().height = gap + height + ui.px(42);
         bottomVeil.requestLayout();
+        int bottom = keyboard > 0 ? keyboard : wide ? safe.bottom : gap + height;
+        positionContent(width, top, bottom, rail, side, start);
+        alignFade(top);
         if (dock != null) dock.bottomInset(safe.bottom);
         scheduleDock();
     }
 
-    private void alignScroll(int top) {
-        content.setPadding(content.getPaddingLeft(), top + ui.px(20), content.getPaddingRight(), content.getPaddingBottom());
+    private void positionContent(int width, int top, int bottom, int rail, int side, int start) {
+        int end = safe.left + safe.right - start;
+        FrameLayout.LayoutParams body = ui.fill();
+        View card = pageBuilder.previewCard();
+        if (card == null) {
+            leading.setVisibility(View.GONE);
+            content.setPaddingRelative(start + side + rail, top + ui.px(20), end + side,
+                    bottom + ui.px(page == 0 ? 24 : 42));
+        } else {
+            // Keep editor text clear of both translucent bars. Short screens scroll as a single page.
+            boolean split = rail != 0;
+            int room = root.getHeight() - top - bottom;
+            // Reparenting a focused EditText disconnects the active input connection.
+            boolean pin = overlayOpen() || card.hasFocus() ? card.getParent() == leading
+                    : lab.compactPreview() && keyboard == 0 && room >= ui.px(400);
+            int edge = side - ui.px(14);
+            int column = (width - rail - 2 * edge - ui.px(12)) / 2;
+            body.topMargin = top + ui.px(8);
+            body.bottomMargin = bottom + ui.px(8);
+            body.setMarginStart(start + rail);
+            body.setMarginEnd(end);
+            if (split || pin) {
+                FrameLayout.LayoutParams sample = ui.fill();
+                sample.setMarginStart(start + rail + edge);
+                sample.setMarginEnd(end + edge);
+                sample.topMargin = body.topMargin;
+                if (split) {
+                    sample.width = column;
+                    sample.bottomMargin = body.bottomMargin;
+                    body.setMarginStart(start + rail + column + ui.px(12));
+                } else {
+                    sample.height = Math.max(1, Math.min(ui.px(172), room - ui.px(26)));
+                    body.topMargin += sample.height + ui.px(10);
+                }
+                leading.setLayoutParams(sample);
+            }
+            placePreview(card, split || pin);
+            content.setPadding(side, 0, side, ui.px(42));
+        }
+        scroll.setLayoutParams(body);
+    }
+
+    private void placePreview(View card, boolean separate) {
+        leading.setVisibility(separate ? View.VISIBLE : View.GONE);
+        ViewGroup target = separate ? leading : content;
+        int index = !separate && !lab.compactPreview() ? 1 : 0;
+        if (card.getParent() == target && target.indexOfChild(card) == index) return;
+        if (card.getParent() instanceof ViewGroup previous) previous.removeView(card);
+        if (separate) leading.addView(card, MATCH_PARENT, WRAP_CONTENT);
+        else {
+            LinearLayout.LayoutParams params = ui.spaced(index == 1 ? 12 : 0);
+            if (index == 0) params.bottomMargin = ui.px(12);
+            params.leftMargin = params.rightMargin = -ui.px(14);
+            content.addView(card, index, params);
+        }
+    }
+
+    private void alignFade(int top) {
         FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) fade.getLayoutParams();
         if (params.height == top + ui.px(26)) return;
         params.height = top + ui.px(26);
@@ -284,7 +389,7 @@ public final class StudioActivity extends Activity {
         for (int i = 0; i < content.getChildCount(); i++) {
             View child = content.getChildAt(i);
             if (child instanceof TextView) {
-                float overlap = head.getBottom() - (child.getTop() - offset);
+                float overlap = head.getBottom() - (scroll.getTop() + child.getTop() - offset);
                 child.setAlpha(Math.max(0, Math.min(1, 1 - overlap / (32 * ui.dp))));
             }
         }
@@ -311,11 +416,13 @@ public final class StudioActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         resumed = true;
+        pageBuilder.playback(true);
         animateScene();
     }
 
     @Override protected void onPause() {
         resumed = false;
+        pageBuilder.playback(false);
         topTone.finish();
         bottomTone.finish();
         animateScene();
@@ -335,8 +442,16 @@ public final class StudioActivity extends Activity {
         super.onDestroy();
     }
 
+    private boolean overlayOpen() {
+        return root.getChildAt(root.getChildCount() - 1) instanceof Overlay;
+    }
+
+    private boolean sceneVisible() {
+        return resumed && dock == null && !overlayOpen();
+    }
+
     private void animateScene() {
-        sky.run(resumed && playing && (dock == null || !dock.isOpen()));
+        sky.run(playing && sceneVisible());
         root.removeCallbacks(readBars);
         pendingSample = false;
         requestSample();
@@ -364,6 +479,7 @@ public final class StudioActivity extends Activity {
         bindings.clear();
         previewBinding = null;
         lab.detachPanel();
+        leading.removeAllViews();
         content.removeAllViews();
         head.removeAllViews();
         position();
@@ -431,7 +547,7 @@ public final class StudioActivity extends Activity {
     }
 
     private void requestSample() {
-        if (!resumed || dock != null || pendingSample) return;
+        if (!sceneVisible() || pendingSample) return;
         pendingSample = true;
         root.removeCallbacks(readBars);
         root.postDelayed(readBars, 48);
@@ -439,10 +555,11 @@ public final class StudioActivity extends Activity {
 
     private void sampleBars() {
         pendingSample = false;
-        if (!resumed || dock != null || !root.isAttachedToWindow()) return;
+        if (!sceneVisible() || !root.isAttachedToWindow()) return;
         region.set(head.getPaddingLeft(), safe.top, head.getRight() - head.getPaddingRight(), head.getBottom());
         topTone.sample(landscape, region);
-        bottomVeil.getHitRect(region);
+        if (tabs.isVertical()) tabs.getHitRect(region);
+        else bottomVeil.getHitRect(region);
         bottomTone.sample(landscape, region);
         if (playing) root.postDelayed(readBars, 250);
     }
@@ -467,7 +584,7 @@ public final class StudioActivity extends Activity {
         float amount = bottomTone.contentFraction();
         tabs.material(styleSheet.forRole(Role.NAVIGATION, amount, tuning));
         tabs.palette(bottomTone.contentColor(0xff202329, 0xfff4f6fb),
-                bottomTone.contentColor(tuning.color(GlassTuning.Color.ACCENT), 0xff89e5fa),
+                bottomTone.contentColor(lab.navigationAccent(false), lab.navigationAccent(true)),
                 styleSheet.raised(true, amount, tuning));
         tabs.selectionColor(bottomTone.contentColor(0x13000000, 0x28ffffff));
         systemIcons(bottomTone, WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS);

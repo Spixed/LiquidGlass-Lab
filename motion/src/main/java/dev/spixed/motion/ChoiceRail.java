@@ -40,6 +40,7 @@ public final class ChoiceRail extends RailBase {
     }
 
     public boolean isVertical() { return vertical; }
+    boolean isNavigation() { return navigation; }
     private int inset, gap;
     private int highlighted = -1;
     private float pitch;

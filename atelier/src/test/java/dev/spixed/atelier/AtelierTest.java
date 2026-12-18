@@ -10,6 +10,7 @@ import dev.spixed.motion.Flyout;
 import dev.spixed.motion.OptionRow;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.os.Bundle;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.view.MotionEvent;
@@ -23,6 +24,8 @@ import dev.spixed.motion.ChoiceRail;
 import dev.spixed.motion.Dock;
 import dev.spixed.motion.Level;
 import dev.spixed.motion.DropRail;
+import dev.spixed.motion.EntryField;
+import dev.spixed.motion.InputPrompt;
 
 import org.junit.After;
 import org.junit.Before;
@@ -374,6 +377,32 @@ public class AtelierTest {
         assertEquals(26, nav.componentTheme().motion().spec(MotionTheme.Role.PRESS).omega(), .001);
     }
 
+    @Test public void stalePresetAndSpringIndicesStillOpenTheSavedEditor() {
+        AtelierActivity host = controller.get();
+        var preferences = host.getSharedPreferences("lab-controls", 0);
+        preferences.edit().putInt("preset", 99).putInt("base/preset", 99)
+                .putFloat("PRESS.w", 31).putFloat("base/PRESS.w", 29)
+                .putString("base/paletteName", "海岸").putInt("base/THUMB", 0xff123456).apply();
+        Bundle saved = new Bundle();
+        saved.putBoolean("editing", true);
+        saved.putString("labGroup", "弹簧");
+        saved.putInt("labPart", 99);
+        AtelierLab lab = new AtelierLab(host, saved, () -> { });
+        View panel = lab.motionPanel(false, 0xff222222, 0xff225588, null, null, kind -> assertEquals("按钮", kind));
+        assertNotNull(find(panel, v -> "按压 · ω".equals(v.getContentDescription())));
+        assertNotNull(find(panel, v -> v instanceof TextView label
+                && "恢复本页时使用组件默认值。".contentEquals(label.getText())));
+        assertEquals(31, lab.theme().motion().spec(MotionTheme.Role.PRESS).omega(), 0);
+        View reset = find(panel, v -> v instanceof TextView label && "恢复本页默认".contentEquals(label.getText()));
+        assertNotNull(reset);
+        reset.performClick();
+        assertEquals(MotionTheme.Role.PRESS.base, lab.theme().motion().spec(MotionTheme.Role.PRESS));
+        assertFalse(preferences.contains("preset"));
+        assertFalse(preferences.contains("base/preset"));
+        assertEquals("海岸", lab.namedPreset(true));
+        assertEquals(0xff123456, preferences.getInt("base/THUMB", 0));
+    }
+
     @Test public void savedSliderThemeSurvivesColdStartAndReset() {
         dynamics();
         label("自定义").performClick();
@@ -687,6 +716,9 @@ public class AtelierTest {
         field("主卡比例").setProgress(20);
         dev.spixed.motion.CardStack cards = (dev.spixed.motion.CardStack) described("交互预览");
         assertEquals(.9f, cards.getChildAt(1).getScaleX(), .001f);
+        android.graphics.drawable.GradientDrawable face =
+                (android.graphics.drawable.GradientDrawable) cards.getChildAt(1).getBackground();
+        assertEquals(0xff, face.getColor().getDefaultColor() >>> 24);
         label("输入框").performClick();
         field("输入框高度").setProgress(28);
         assertEquals(68, described("交互预览").getMinimumHeight());
@@ -709,6 +741,47 @@ public class AtelierTest {
         advance(60);
         dev.spixed.motion.EntryField field = (dev.spixed.motion.EntryField) form().content().getChildAt(0);
         assertEquals(0xff394270, field.input().getCurrentTextColor());
+    }
+
+    @Test @Config(qualifiers = "w360dp" + "-h800dp-mdpi")
+    public void keyboardKeepsThePreviewInputAttachedAndTheAlbumPromptAcceptsEdits() {
+        dynamics();
+        label("自定义").performClick();
+        label("输入框").performClick();
+        advance(6);
+        EntryField field = (EntryField) described("交互预览");
+        assertTrue(field.input().requestFocus());
+        field.input().setText("湖");
+        java.util.concurrent.atomic.AtomicInteger detaches = new java.util.concurrent.atomic.AtomicInteger();
+        field.input().addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override public void onViewAttachedToWindow(View view) { }
+            @Override public void onViewDetachedFromWindow(View view) { detaches.incrementAndGet(); }
+        });
+        android.view.WindowInsets keyboard = new android.view.WindowInsets.Builder()
+                .setInsets(android.view.WindowInsets.Type.ime(), android.graphics.Insets.of(0, 0, 0, 320)).build();
+        root.getChildAt(0).dispatchApplyWindowInsets(keyboard);
+        advance(6);
+        assertSame(field.input(), root.findFocus());
+        assertEquals(0, detaches.get());
+        field.input().append("畔");
+        assertEquals("湖畔", field.input().getText().toString());
+        root.getChildAt(0).dispatchApplyWindowInsets(new android.view.WindowInsets.Builder().build());
+        advance(5);
+        label("表单").performClick();
+        TextView open = label("新建相册");
+        open.performClick();
+        advance(60);
+        InputPrompt prompt = (InputPrompt) find(root, view -> view instanceof InputPrompt);
+        assertSame(prompt.input(), root.findFocus());
+        assertEquals("新建相册", prompt.input().getText().toString());
+        assertEquals(0, prompt.input().getSelectionStart());
+        assertEquals(4, prompt.input().getSelectionEnd());
+        prompt.input().setText("湖畔");
+        label("添加到常用相册").performClick();
+        prompt.input().onEditorAction(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
+        advance(90);
+        assertNull(prompt.getParent());
+        assertEquals("★ 湖畔", open.getText().toString());
     }
 
     @Test public void previewMenuAndPlaybackSettingsUseLocalOverlays() {

@@ -14,6 +14,7 @@ import android.widget.TextView;
 import java.util.Locale;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.function.IntConsumer;
 
 /** Builds numeric sliders, optional pinned sliders, ease curves, and hex color input rows. */
 final class ControlRows<T> {
@@ -35,6 +36,21 @@ final class ControlRows<T> {
         this.binding = binding;
         this.defaultRailHeight = defaultRailHeight;
         this.callbacks = callbacks;
+    }
+
+    LinearLayout presetChoices(EditorConfig.Presets presets, EditorConfig.PresetMargins margins,
+                               int accent, IntConsumer select) {
+        LinearLayout choices = ui.row();
+        int horizontal = ui.dp(margins.horizontalDp());
+        for (int i = 0; i < presets.names().size(); i++) {
+            int index = i;
+            TextView choice = ui.link(presets.names().get(i), accent, () -> select.accept(index));
+            choice.setTag(index);
+            LinearLayout.LayoutParams params = ui.weight(48);
+            params.setMargins(horizontal, ui.dp(margins.topDp()), horizontal, ui.dp(margins.bottomDp()));
+            choices.addView(choice, i == presets.leadingIndex() ? 0 : i, params);
+        }
+        return choices;
     }
 
     void addSlider(LinearLayout fields, Set<String> pageKeys, int textColor, int detailColor, int accentColor,

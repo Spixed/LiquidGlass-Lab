@@ -53,6 +53,19 @@ public final class Dock extends FrameLayout {
         grip.setVisibility(GONE);
         requestLayout();
     }
+
+    /** Apply layout constraints from FormSheet.onMeasure without scheduling a second layout pass. */
+    void configure(int widthLimitPx, float fraction, int heightLimitPx, int bottomInsetPx) {
+        maxWidth = Math.max(1, widthLimitPx);
+        fixedFraction = fraction;
+        fixedLimit = heightLimitPx;
+        if (grip.getVisibility() != GONE) grip.setVisibility(GONE);
+        int nextInset = Math.max(0, bottomInsetPx);
+        if (inset != nextInset) {
+            inset = nextInset;
+            surface.setPadding(0, px(TOP_PADDING), 0, inset);
+        }
+    }
     private int shadeColor = 0x52051d23;
     private boolean visible;
     private float startY, startHeight;
@@ -62,6 +75,7 @@ public final class Dock extends FrameLayout {
         super(context);
         density = getResources().getDisplayMetrics().density;
         height = new Spring(this, MotionTheme.Role.EXPAND, this::render);
+        height.resolution(.25);
         setVisibility(GONE);
         shade = new View(context);
         shade.setBackgroundColor(shadeColor);

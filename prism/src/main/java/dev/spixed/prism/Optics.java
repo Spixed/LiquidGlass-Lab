@@ -49,6 +49,13 @@ public record Optics(int tint, float blur, float shoulder, float bend, float dis
         return new Optics(tint, 3, 8, 6, .085f, 1.17f, .84f, .14f, 0);
     }
 
+    static Optics overlay(int color, int opacity, float blur, float sampling) {
+        int tint = (color & 0xffffff) | (Math.round((color >>> 24) * opacity / 255f) << 24);
+        Profile profile = new Profile(sampling, .38f, .32f, .58f, 235, 3.5f, .24f,
+                BlendMode.SRC_OVER, 0, BlendMode.SRC_OVER, true);
+        return new Optics(tint, blur, 0, 0, .035f, 1.12f, .84f, .12f, 0, profile);
+    }
+
     @NonNull public static Optics frost(int tint, float radius) {
         return new Optics(tint, radius, 4, 0, 0, 1.06f, .54f, .1f, 0);
     }

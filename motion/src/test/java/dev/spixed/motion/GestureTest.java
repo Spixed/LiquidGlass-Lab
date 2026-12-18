@@ -93,6 +93,86 @@ public class GestureTest {
         assertFalse(Overlay.dismissTop(root));
     }
 
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    public void flyoutHeightLeadsWidthThenWidthOvershootsAndSettles() {
+        View anchor = new View(activity);
+        present(anchor, 48);
+        frames(4);
+        Flyout menu = new Flyout(root, ComponentTheme.defaults(), -1, -2, -3);
+        for (int i = 0; i < 4; i++) menu.item("Row " + i, null, false, () -> {});
+        menu.show(anchor);
+        layoutHost();
+        frames(5);
+        assertTrue(menu.surface().getScaleY() > menu.surface().getScaleX());
+        float peakWidth = 0, peakHeight = 0;
+        for (int i = 0; i < 35; i++) {
+            frames(1);
+            peakWidth = Math.max(peakWidth, menu.surface().getScaleX());
+            peakHeight = Math.max(peakHeight, menu.surface().getScaleY());
+        }
+        assertTrue("peak width=" + peakWidth, peakWidth > 1.02f && peakWidth < 1.05f);
+        assertTrue("peak height=" + peakHeight, peakHeight > 1 && peakHeight < peakWidth);
+        frames(45);
+        assertEquals(1, menu.surface().getScaleX(), .001);
+        assertEquals(1, menu.surface().getScaleY(), .001);
+        menu.dismiss();
+        frames(65);
+        assertNull(menu.getParent());
+        menu.show(anchor);
+        layoutHost();
+        frames(2);
+        menu.dismiss();
+        frames(65);
+        assertNull(menu.getParent());
+        assertEquals(1, anchor.getAlpha(), 0);
+    }
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    public void promptTracksImeAndOnlySubmitsOnce() {
+        present(new View(activity), 60);
+        InputPrompt prompt = new InputPrompt(root, ComponentTheme.defaults(), "New", -1, -2, -3);
+        prompt.option("Favorite", false);
+        prompt.input().setText("New");
+        AtomicInteger count = new AtomicInteger();
+        prompt.onConfirm((text, favorite) -> {
+            assertEquals("Lake", text);
+            assertTrue(favorite);
+            count.incrementAndGet();
+        });
+        prompt.show();
+        layoutHost();
+        frames(70);
+        assertTrue(prompt.input().hasFocus());
+        assertEquals(0, prompt.input().getSelectionStart());
+        assertEquals(3, prompt.input().getSelectionEnd());
+        float resting = prompt.surface().getY();
+        prompt.dispatchApplyWindowInsets(new android.view.WindowInsets.Builder().setInsets(
+                android.view.WindowInsets.Type.ime(), android.graphics.Insets.of(0, 0, 0, 260)).build());
+        layoutHost();
+        frames(65);
+        assertTrue(prompt.surface().getY() < resting - 100);
+        assertTrue(prompt.input().hasFocus());
+        prompt.input().setText(" ");
+        prompt.input().onEditorAction(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
+        assertNotNull(prompt.input().getError());
+        assertFalse(prompt.closing);
+        prompt.input().setText(" Lake ");
+        android.view.ViewGroup body = (android.view.ViewGroup) prompt.field().getParent();
+        OptionRow favorite = (OptionRow) body.getChildAt(2);
+        assertEquals(OptionRow.Kind.CHECK, favorite.kind());
+        favorite.performClick();
+        prompt.input().onEditorAction(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
+        prompt.input().onEditorAction(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
+        frames(90);
+        assertEquals(1, count.get());
+        assertNull(prompt.getParent());
+        prompt.show();
+        assertTrue(Overlay.dismissTop(root));
+        frames(5);
+        assertEquals(1, count.get());
+        assertNull(prompt.getParent());
+    }
+
     @Test public void formsMaintainIndependentRadioGroupsAndCloseWithTheShade() {
         present(new View(activity), 44);
         frames(4);
@@ -169,6 +249,9 @@ public class GestureTest {
         stack.select(0, true);
         frames(50);
         assertTrue(stack.getChildAt(0).getTranslationZ() > stack.getChildAt(1).getTranslationZ());
+        assertEquals(0, stack.getChildDrawingOrder(3, 2));
+        stack.select(1, false);
+        assertEquals(1, stack.getChildDrawingOrder(3, 2));
     }
 
     @Test public void criticalRevealApproachesItsTargetWithoutCrossingIt() {
@@ -748,11 +831,10 @@ public class GestureTest {
     public void entryKeepsSearchModeAndExplicitPaletteAcrossThemeChanges() {
         EntryField field = new EntryField(activity);
         present(field, -2);
-        android.graphics.drawable.GradientDrawable background =
-                (android.graphics.drawable.GradientDrawable) field.getBackground();
+        View clear = ((android.view.ViewGroup) field.input().getParent()).getChildAt(1);
         assertEquals(52, field.getHeight());
-        assertEquals(48, field.getChildAt(1).getWidth());
-        assertEquals(15, background.getCornerRadius(), .01);
+        assertEquals(48, clear.getWidth());
+        assertEquals(15, field.surface().cornerRadius(), .01);
         assertEquals(16, field.input().getPaddingStart());
         assertEquals(16, field.input().getTextSize(), .01);
         field.search(true);
@@ -763,16 +845,28 @@ public class GestureTest {
                 .color(ComponentTheme.Color.FIELD_TEXT_COLOR, 0xff122234).build());
         layoutHost();
         assertEquals(76, field.getHeight());
-        assertEquals(6, background.getCornerRadius(), .01);
-        assertEquals(0xffabcdef, background.getColor().getDefaultColor());
+        assertEquals(6, field.surface().cornerRadius(), .01);
+        assertFieldColor(field, 0xffabcdef, 25);
         assertEquals(0xff122234, field.input().getCurrentTextColor());
         assertEquals(19, field.input().getTextSize(), .01);
         assertEquals(48, field.input().getPaddingStart());
         field.palette(0xff123456, -1, -1);
         field.applyTheme(ComponentTheme.defaults());
-        assertEquals(0xff123456, background.getColor().getDefaultColor());
+        assertFieldColor(field, 0xff123456, 25);
         assertEquals(44, field.input().getPaddingStart());
-        assertEquals(activity.getString(R.string.liquidglass_field_clear), field.getChildAt(1).getContentDescription());
+        assertEquals(activity.getString(R.string.liquidglass_field_clear), clear.getContentDescription());
+    }
+
+    private void assertFieldColor(EntryField field, int expected, int y) {
+        android.graphics.Bitmap pixels = android.graphics.Bitmap.createBitmap(360, 76, android.graphics.Bitmap.Config.ARGB_8888);
+        field.draw(new android.graphics.Canvas(pixels));
+        int actual = pixels.getPixel(120, y);
+        // Translucent pixels are rounded on premultiplication and again on readback.
+        int alpha = android.graphics.Color.alpha(actual);
+        assertTrue(alpha > 0);
+        for (int shift : new int[]{0, 8, 16}) {
+            assertEquals(expected >> shift & 255, actual >> shift & 255, Math.ceil(127.5 / alpha));
+        }
     }
 
     @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -797,8 +891,7 @@ public class GestureTest {
         field.draw(canvas);
         assertEquals(0xff824321, image.getPixel(120, 3));
         field.applyTheme(ComponentTheme.builder().set(FIELD_STROKE, 0).build());
-        field.draw(canvas);
-        assertEquals(0xffedf1f5, image.getPixel(120, 3));
+        assertFieldColor(field, 0xffedf1f5, 3);
     }
 
     @Test public void overlayLabelsUseTheCurrentLocale() {

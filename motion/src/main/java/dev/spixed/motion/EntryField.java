@@ -19,7 +19,8 @@ import androidx.annotation.NonNull;
 public final class EntryField extends LinearLayout {
     private final EditText input;
     private final TextView clear;
-    private final GradientDrawable shell = new GradientDrawable();
+    private final Pane surface;
+    private final GradientDrawable ring = new GradientDrawable();
     private final Spring focus;
     private final Paint pen = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final float density;
@@ -32,14 +33,24 @@ public final class EntryField extends LinearLayout {
         super(context);
         density = getResources().getDisplayMetrics().density;
         setGravity(Gravity.CENTER_VERTICAL);
-        setWillNotDraw(false);
-        setBackground(shell);
+        surface = new Pane(context) {
+            @Override protected void onDraw(Canvas canvas) {
+                super.onDraw(canvas);
+                if (search) drawSearch(canvas);
+            }
+        };
+        ring.setColor(0);
+        surface.setForeground(ring);
+        LinearLayout row = new LinearLayout(context);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        surface.addView(row, new android.widget.FrameLayout.LayoutParams(-1, -2, Gravity.CENTER_VERTICAL));
+        addView(surface, -1, -2);
         focus = new Spring(this, MotionTheme.Role.REVEAL, this::outline);
         input = new EditText(context);
         input.setSingleLine();
         input.setBackground(null);
         input.setOnFocusChangeListener((v, active) -> focus.seek(active ? 1 : 0));
-        addView(input, new LayoutParams(0, -2, 1));
+        row.addView(input, new LayoutParams(0, -2, 1));
         clear = new TextView(context);
         clear.setText("×");
         clear.setTextSize(22);
@@ -50,7 +61,7 @@ public final class EntryField extends LinearLayout {
             input.getText().clear();
             input.requestFocus();
         });
-        addView(clear);
+        row.addView(clear);
         clear.setVisibility(INVISIBLE);
         input.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence text, int start, int count, int after) { }
@@ -69,12 +80,15 @@ public final class EntryField extends LinearLayout {
     private int dp(float value) { return Math.round(value * density); }
 
     @NonNull public EditText input() { return input; }
+    @NonNull public Pane surface() { return surface; }
 
     public void applyTheme(@NonNull ComponentTheme theme) {
         focus.theme(theme.motion());
+        surface.applyTheme(theme);
         int height = dp(theme.get(FIELD_HEIGHT));
         int target = Math.min(dp(48), height);
         setMinimumHeight(height);
+        surface.setMinimumHeight(height);
         input.setMinHeight(target);
         clear.getLayoutParams().width = target;
         clear.getLayoutParams().height = target;
@@ -82,7 +96,8 @@ public final class EntryField extends LinearLayout {
         input.setTextSize(theme.get(FIELD_TEXT));
         padding = theme.get(FIELD_PADDING);
         updateInset();
-        shell.setCornerRadius(dp(theme.get(FIELD_CORNER)));
+        surface.corners(theme.get(FIELD_CORNER));
+        ring.setCornerRadius(dp(theme.get(FIELD_CORNER)));
         stroke = dp(theme.get(FIELD_STROKE));
         if (customPalette) outline(focus.value());
         else colors(theme.color(ComponentTheme.Color.FIELD_SURFACE), theme.color(ComponentTheme.Color.FIELD_TEXT_COLOR),
@@ -97,7 +112,7 @@ public final class EntryField extends LinearLayout {
 
     private void colors(int surface, int foreground, int accent) {
         this.accent = accent;
-        shell.setColor(surface);
+        this.surface.fieldColor(surface);
         input.setTextColor(foreground);
         int secondary = (foreground & 0xffffff) | 0xaf000000;
         input.setHintTextColor(secondary);
@@ -108,23 +123,21 @@ public final class EntryField extends LinearLayout {
 
     private void outline(float value) {
         int alpha = Math.round(255 * Math.max(0, Math.min(1, value)));
-        shell.setStroke(stroke, (accent & 0xffffff) | (alpha << 24));
+        ring.setStroke(stroke, (accent & 0xffffff) | (alpha << 24));
     }
 
     public void search(boolean enabled) {
         search = enabled;
         input.setImeOptions(enabled ? EditorInfo.IME_ACTION_SEARCH : EditorInfo.IME_ACTION_DONE);
         updateInset();
-        invalidate();
+        surface.invalidate();
     }
 
     private void updateInset() {
         input.setPaddingRelative(dp(padding + (search ? 28 : 0)), dp(8), 0, dp(8));
     }
 
-    @Override protected void onDraw(Canvas canvas) {
-        super.onDraw(canvas);
-        if (!search) return;
+    private void drawSearch(Canvas canvas) {
         float x = getLayoutDirection() == LAYOUT_DIRECTION_RTL ? getWidth() - dp(22) : dp(22);
         float y = getHeight() / 2f - density;
         canvas.drawCircle(x, y, 7 * density, pen);

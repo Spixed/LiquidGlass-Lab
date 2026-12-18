@@ -74,7 +74,7 @@ stage.addView(tabs, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
 
 ## 架构与验证边界
 
-- **共享交互控制器**：`motion/src/main/java/dev/spixed/motion/` 维护 20 个共享控件与主题类；`prism` 在构建期按分组清单生成到 `dev.spixed.prism`（带 `@Generated` 头注释与 SHA-256 `SOURCE_MANIFEST`），并由 `:prism:verifySharedSources` 校验零漂移。修改手势或主题模型时只需编辑 `motion`。
+- **共享交互控制器**：`motion/src/main/java/dev/spixed/motion/` 维护 21 个共享控件与主题类；`prism` 在构建期按分组清单生成到 `dev.spixed.prism`（带 `@Generated` 头注释与 SHA-256 `SOURCE_MANIFEST`），并由 `:prism:verifySharedSources` 校验零漂移。修改手势或主题模型时只需编辑 `motion`。
 - **共享示例编辑器**：两个 Lab 示例共同依赖真实库模块 `:lab-ui`（不进入核心库 AAR），通过 `ThemeBinding` 隔离 `motion` 与 `prism` 的具体类型。
 - **验证边界**：单元测试覆盖手势打断、弹簧数值、着色器绑定、RenderNode 录制、Kotlin 互操作与示例交互流程；真实设备的 GPU 合成、帧率与线性马达触觉仍需真机验收（见 [DESIGN.md 第 10.3 节](DESIGN.md#103-视觉回归与实机验收边界)）。
 

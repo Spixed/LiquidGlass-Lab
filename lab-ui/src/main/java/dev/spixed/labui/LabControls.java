@@ -15,7 +15,6 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -23,6 +22,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
+
+import dev.spixed.labui.EditorConfig.Feature;
 
 /**
  * Thin coordinator for the shared live theme editor.
@@ -64,7 +65,8 @@ public class LabControls<T> {
         this.update = update;
         this.binding = binding;
         this.config = config;
-        this.state = new LabState(activity, savedState, config.trackPresetBaseline);
+        this.state = new LabState(activity, savedState, config.presets.trackBaseline(), config.presets.preservePalette());
+        state.discardUnknownPresets(config.presets);
         this.rows = new ControlRows<>(ui, state, binding, config.defaultRailHeight, new ControlRows.Callbacks() {
             @Override public void onValueChanged(boolean tracking) { publish(tracking); }
             @Override public void onFlush() { flush(); }
@@ -76,6 +78,7 @@ public class LabControls<T> {
             expanded = savedState.getBoolean("editing");
             group = savedState.getString("labGroup");
             part = savedState.getInt("labPart");
+            if ("弹簧".equals(group) && (part < 0 || part >= SpringRole.values().length)) part = 0;
             editingColors = savedState.getBoolean("editingColors");
             editingNavigation = savedState.getBoolean("editingNavigation");
         }
@@ -103,7 +106,7 @@ public class LabControls<T> {
     public Bundle snapshot(boolean colors) { return state.snapshot(colors); }
     public String namedPreset(boolean colors) { return state.namedPreset(colors); }
     public T theme() { return components; }
-    public boolean isBuiltinName(String name) { return Arrays.asList(config.presetNames).contains(name); }
+    public boolean isBuiltinName(String name) { return name != null && config.presets.names().contains(name); }
     public boolean compactPreview() { return expanded; }
     public float get(String key, float initial) { return state.get(key, initial); }
     public int color(String key, int initial) { return state.color(key, initial); }
@@ -118,22 +121,32 @@ public class LabControls<T> {
     }
 
     public void loadPreset(boolean colors, String name, Bundle settings) {
+        Bundle previous = state.copyValues();
         Bundle next = state.snapshot(!colors);
         next.putAll(settings);
         if (!colors) next.remove("preset");
         state.replaceValues(next);
+        try {
+            validateMaterial();
+            rebuild();
+        } catch (IllegalArgumentException | ClassCastException e) {
+            state.replaceValues(previous);
+            throw e;
+        }
         state.captureBaseline(colors, name);
-        rebuild();
         persist();
         update.run();
         if (panel != null) refresh();
     }
 
+    /** Validate any demo-specific values before committing a saved preset. */
+    protected void validateMaterial() { }
+
     public void startWithPreset(int index) {
-        if (!state.isEmpty()) return;
+        if (!state.isEmpty() || namedPreset(false) != null || state.hasBaselineKey("preset")) return;
         state.setInt("preset", index);
-        config.presetApplier.accept(index, state);
-        state.captureBaseline(false, null);
+        config.presets.applier().accept(index, state);
+        if (config.presets.trackBaseline()) state.captureBaseline(false, null);
         rebuild();
         persist();
     }
@@ -162,8 +175,8 @@ public class LabControls<T> {
 
     public View motionPanel(boolean night, int foreground, int tint, View details,
                             View actions, Consumer<String> show) {
-        onExample = show;
         summary = details;
+        onExample = show;
         presetActions = actions;
         return panel(night, foreground, tint, null);
     }
@@ -242,7 +255,7 @@ public class LabControls<T> {
         group = item;
         expanded = true;
         refresh();
-        if (onExample != null) revealEditor();
+        if (onExample != null && config.has(Feature.REVEAL_ON_EXPAND)) revealEditor();
     }
 
     private void revealEditor() {
@@ -255,13 +268,11 @@ public class LabControls<T> {
     }
 
     private void selectPreset(int index) {
-        Bundle palette = state.snapshot(true);
-        Bundle next = new Bundle();
-        if (config.preservePaletteOnPresetChange) next.putAll(palette);
+        Bundle next = config.presets.preservePalette() ? state.snapshot(true) : new Bundle();
         next.putInt("preset", index);
         state.replaceValues(next);
-        config.presetApplier.accept(index, state);
-        if (config.trackPresetBaseline) state.captureBaseline(false, null);
+        config.presets.applier().accept(index, state);
+        if (config.presets.trackBaseline()) state.captureBaseline(false, null);
         rebuild();
         persist();
         update.run();
@@ -274,10 +285,10 @@ public class LabControls<T> {
         text = foreground;
         accent = tint;
         detail = night ? 0xffbdcad4 : 0xff49606c;
-        face = night ? config.darkFaceColor : config.lightFaceColor;
+        face = night ? config.faceColors.dark() : config.faceColors.light();
         panel = ui.column();
-        panel.setPadding(ui.dp(12), ui.dp(config.panelTopPaddingDp), ui.dp(12), ui.dp(config.panelBottomPaddingDp));
-        panel.setBackground(ui.shape(face, config.panelCornerDp));
+        panel.setPadding(ui.dp(12), ui.dp(config.panel.topPaddingDp()), ui.dp(12), ui.dp(config.panel.bottomPaddingDp()));
+        panel.setBackground(ui.shape(face, config.panel.cornerDp()));
         LinearLayout top = ui.row();
         String heading = accessories ? "配件颜色" : config.heading;
         top.addView(ui.label(heading, 16, text), ui.weight(48));
@@ -285,29 +296,23 @@ public class LabControls<T> {
             if (accessories) editingColors = !editingColors;
             else expanded = !expanded;
             refresh();
-            if (editor.isShown() && config.revealEditorOnExpand) revealEditor();
+            if (editor.isShown() && config.has(Feature.REVEAL_ON_EXPAND)) revealEditor();
         });
         top.addView(toggle, ui.dp(96), ui.dp(48));
         panel.addView(top);
         editor = ui.column();
         groups.clear();
         if (!accessories) {
-            choices = ui.row();
-            for (int i = 0; i < config.presetNames.length; i++) {
-                int index = i;
-                TextView choice = ui.link(config.presetNames[i], accent, () -> selectPreset(index));
-                choice.setTag(index);
-                LinearLayout.LayoutParams params = ui.weight(48);
-                params.setMargins(ui.dp(config.presetMarginHorizontalDp), ui.dp(config.presetMarginTopDp),
-                        ui.dp(config.presetMarginHorizontalDp), ui.dp(config.presetMarginBottomDp));
-                choices.addView(choice, i == config.leadingPresetIndex ? 0 : i, params);
-            }
+            choices = rows.presetChoices(config.presets, config.presetMargins, accent, this::selectPreset);
             panel.addView(choices);
             if (presetActions != null) panel.addView(presetActions);
             presetHint = ui.label("选择预设会替换所有分类的参数。", 12, detail);
             panel.addView(presetHint);
             addSections();
-            if (!groups.containsKey(group)) group = groups.keySet().iterator().next();
+            if (!groups.containsKey(group)) {
+                group = groups.keySet().iterator().next();
+                part = 0;
+            }
             buildCategoryStrip();
         }
         LinearLayout actions = ui.row();
@@ -332,7 +337,7 @@ public class LabControls<T> {
         strip.setFadingEdgeLength(ui.dp(12));
         categories = ui.row();
         for (String item : groups.keySet()) {
-            int width = config.wideCategoryTabs || item.length() > 2 ? 72 : 58;
+            int width = config.has(Feature.WIDE_CATEGORY_TABS) || item.length() > 2 ? 72 : 58;
             categories.addView(ui.link(item, detail, () -> selectGroup(item)), ui.dp(width), ui.dp(48));
         }
         strip.addView(categories);
@@ -349,11 +354,11 @@ public class LabControls<T> {
                 overlayHost, this::theme, face, text, detail, accent, menuIcon));
         section("曲线", () -> {
             rows.addCurveFields(fields, pageKeys, text, detail, accent, "press", "滑杆按压", binding.defaultPressEase());
-            if (config.showToneEase) {
+            if (config.has(Feature.TONE_EASE)) {
                 rows.addCurveFields(fields, pageKeys, text, detail, accent, "tone", "明暗过渡", binding.defaultToneEase());
             }
         });
-        if (config.includeAccessorySection) {
+        if (config.has(Feature.ACCESSORY_SECTION)) {
             section("配件色", () -> sections.buildAccessoryFields(fields, pageKeys, text, detail));
         }
         section("菜单", () -> sectionKeys(ThemeSection.MENU));
@@ -376,6 +381,10 @@ public class LabControls<T> {
     protected void sectionKeys(ThemeSection section) {
         sampleControl = sections.buildSectionKeys(section, group, part, this::selectPart,
                 fields, pageKeys, overlayHost, this::theme, face, text, detail, accent, menuIcon);
+    }
+
+    protected int subTabs(String... titles) {
+        return sections.addTabs(fields, titles, part, this::selectPart, detail, accent);
     }
 
     public View detailPreview(String name) {
@@ -428,9 +437,9 @@ public class LabControls<T> {
         }
         if (onExample != null) {
             String name = namedPreset(false);
-            if (state.hasBaselineKey("preset")) name = config.presetNames[state.baselineInt("preset")];
+            if (state.hasBaselineKey("preset")) name = config.presets.nameAt(state.baselineInt("preset"));
             presetHint.setText(name == null ? "恢复本页时使用组件默认值。" : "恢复本页时使用「" + name + "」的参数。");
-            String kind = previewKind();
+            String kind = expanded ? previewKind(group, part) : "全部";
             if (!kind.equals(exampleKind)) onExample.accept(kind);
             exampleKind = kind;
         }
@@ -454,8 +463,7 @@ public class LabControls<T> {
         groups.get(group).run();
     }
 
-    private String previewKind() {
-        if (!expanded) return "全部";
+    protected String previewKind(String group, int part) {
         if (group.equals("选择栏") && part == 1) return "导航";
         if (group.equals("弹簧")) {
             return switch (SpringRole.values()[part]) {

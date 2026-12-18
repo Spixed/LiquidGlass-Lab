@@ -156,15 +156,13 @@ public final class FormSheet extends Overlay {
         int height = Math.max(1, h - safe.top - keyboard);
         int inset = keyboard > 0 ? 0 : safe.bottom;
         int maxWidth = width >= dp(600) ? Math.min(dp(theme.get(FORM_MAX_WIDTH)), Math.round(width * .86f)) : width;
-        dock.maxWidth(maxWidth / getResources().getDisplayMetrics().density);
         int cap = Math.min(limit, Math.max(1, height - inset));
         if (fitContent) {
             int exact = MeasureSpec.makeMeasureSpec(maxWidth, MeasureSpec.EXACTLY);
             panel.measure(exact, MeasureSpec.makeMeasureSpec(cap, MeasureSpec.AT_MOST));
             cap = Math.min(cap, panel.getMeasuredHeight() + dock.surface().getPaddingTop());
         }
-        dock.fixedHeight(keyboard > 0 ? 1 : width > height ? .90f : .75f, cap);
-        dock.bottomInset(inset);
+        dock.configure(maxWidth, keyboard > 0 ? 1 : width > height ? .90f : .75f, cap, inset);
         dock.measure(widthSpec, MeasureSpec.makeMeasureSpec(Math.max(1, h - keyboard), MeasureSpec.EXACTLY));
     }
 
