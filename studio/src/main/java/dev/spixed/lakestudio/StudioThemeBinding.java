@@ -142,20 +142,23 @@ final class StudioThemeBinding
         menu.show(anchor);
     }
 
-    @Override public void showSampleForm(FrameLayout overlay, ComponentTheme theme, int face, int text, int accent) {
+    @Override public Runnable prepareSampleForm(FrameLayout overlay, ComponentTheme theme, int face, int text,
+                                                int accent, Runnable closed) {
         FormSheet sheet = new FormSheet(overlay, theme, SAMPLE_FORM_TITLE, face, text, accent);
         sheet.fitContent(true);
         populateForm(sheet::group, sheet::option, sheet::dismiss, Kind.RADIO, Kind.SWITCH, Kind.ACTION);
-        sheet.show();
+        sheet.onClosed(closed);
+        return sheet::show;
     }
 
-    @Override public void showSamplePrompt(FrameLayout overlay, ComponentTheme theme, int face, int text, int accent,
-                                           java.util.function.BiConsumer<String, Boolean> onConfirm) {
+    @Override public Runnable prepareSamplePrompt(FrameLayout overlay, ComponentTheme theme, int face, int text,
+            int accent, java.util.function.BiConsumer<String, Boolean> onConfirm, Runnable closed) {
         InputPrompt prompt = new InputPrompt(overlay, theme, SAMPLE_PROMPT_TITLE, face, text, accent);
         prompt.input().setText(SAMPLE_PROMPT_TITLE);
         prompt.option("添加到常用相册", false);
         prompt.onConfirm(onConfirm);
-        prompt.show();
+        prompt.onClosed(closed);
+        return prompt::show;
     }
 
     @Override protected View newSwitchRow(Activity host, String label, Drawable icon, int text, int accent) {

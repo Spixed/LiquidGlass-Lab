@@ -11,8 +11,21 @@ import java.nio.charset.StandardCharsets;
 
 final class Programs {
     private static final SparseArray<String> texts = new SparseArray<>();
+    private static final ThreadLocal<SparseArray<RuntimeShader>> effects = ThreadLocal.withInitial(SparseArray::new);
 
-    static RuntimeShader create(Resources resources, int id) {
+    // createRuntimeShaderEffect snapshots the uniforms. Each caller fills every uniform
+    // before binding. Shaders retained by Paint must instead use a private instance.
+    static RuntimeShader forEffect(Resources resources, int id) {
+        SparseArray<RuntimeShader> programs = effects.get();
+        RuntimeShader shader = programs.get(id);
+        if (shader == null) {
+            shader = create(resources, id);
+            programs.put(id, shader);
+        }
+        return shader;
+    }
+
+    static synchronized RuntimeShader create(Resources resources, int id) {
         String text = texts.get(id);
         if (text == null) {
             try (InputStream stream = resources.openRawResource(id)) {

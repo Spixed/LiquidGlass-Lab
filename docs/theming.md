@@ -60,7 +60,7 @@ ComponentTheme ui = ComponentTheme.defaults().toBuilder()
 ```
 
 各组件生效规则：
-- `Flyout`、`FormSheet`：构造时传入主题快照，内部 `OptionRow` 自动继承该快照；底色、前景与强调色由构造参数指定。
+- `Flyout`、`FormSheet`、`InputPrompt` 在构造时接收主题快照、底色、前景与强调色。组件创建的 `OptionRow` 继承该快照。`InputPrompt` 的输入框和按钮也使用同一主题，可通过 `field()` 调整输入框配色。
 - `EntryField`、`Notice`：调用过 `palette(...)` 后，显式配色优先于后续 `applyTheme`。`Notice` 的边距与基础超时在 `show(...)` 时读取，并按系统无障碍建议调整。
 - `ProgressRing`：构造时以 **px** 指定直径与颜色，内部线宽比例固定。`Notice.show` 的 `bottomSpace` 参数单位同样为 **px**。
 - `Level`：有效轨道边距为 `max(TRACK_INSET, THUMB_RADIUS + THUMB_GROWTH)`，换算为 px 后限制不超过可用宽度减 1 px 的一半。

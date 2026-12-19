@@ -13,7 +13,7 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
-import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 
 import dev.spixed.lakestudio.Symbol.Shape;
 import dev.spixed.prism.Dock;
@@ -23,8 +23,9 @@ import dev.spixed.prism.GlassTuning;
 import dev.spixed.prism.LensButton;
 import dev.spixed.prism.Stage;
 
-/** Builds the glass Dock sheet and captures a quarter-resolution PixelCopy snapshot for smooth opening. */
+/** Builds the three-stop Dock and captures the page behind Studio's glass panels. */
 final class StudioDockHelper {
+    private static final int CAPTURE_TIMEOUT_MS = 96;
     private final StudioUi ui;
 
     StudioDockHelper(StudioUi ui) {
@@ -82,23 +83,35 @@ final class StudioDockHelper {
         return new BuiltDock(panel, sheetPicture);
     }
 
-    void capturePage(Stage root, Dock pending, Runnable timeout, BiConsumer<Dock, Bitmap> onCaptured) {
+    void capturePage(Stage root, Consumer<Bitmap> onCaptured) {
         int[] location = new int[2];
         root.getLocationInWindow(location);
         Rect viewport = new Rect(0, 0, root.getWidth(), root.getHeight());
         viewport.offsetTo(location[0], location[1]);
-        if (viewport.isEmpty()) {
-            onCaptured.accept(pending, null);
+        if (viewport.isEmpty() || !root.isAttachedToWindow()) {
+            onCaptured.accept(null);
             return;
         }
         Bitmap frame = Bitmap.createBitmap((viewport.width() + 3) / 4, (viewport.height() + 3) / 4,
                 Bitmap.Config.ARGB_8888);
-        root.postDelayed(timeout, 96);
+        // Both callbacks run on the UI thread. A late copy must never replace the fallback.
+        class PageCopy implements PixelCopy.OnPixelCopyFinishedListener {
+            final Runnable timeout = () -> onPixelCopyFinished(PixelCopy.ERROR_TIMEOUT);
+            private boolean finished;
+
+            @Override public void onPixelCopyFinished(int result) {
+                if (finished) return;
+                finished = true;
+                root.removeCallbacks(timeout);
+                onCaptured.accept(result == PixelCopy.SUCCESS ? frame : null);
+            }
+        }
+        PageCopy copy = new PageCopy();
+        root.postDelayed(copy.timeout, CAPTURE_TIMEOUT_MS);
         try {
-            PixelCopy.request(ui.host.getWindow(), viewport, frame, result ->
-                    onCaptured.accept(pending, result == PixelCopy.SUCCESS ? frame : null), root.getHandler());
+            PixelCopy.request(ui.host.getWindow(), viewport, frame, copy, root.getHandler());
         } catch (IllegalArgumentException unavailable) {
-            onCaptured.accept(pending, null);
+            copy.onPixelCopyFinished(PixelCopy.ERROR_SOURCE_INVALID);
         }
     }
 

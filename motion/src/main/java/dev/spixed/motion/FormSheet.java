@@ -22,7 +22,6 @@ public final class FormSheet extends Overlay {
     private final LinearLayout body;
     private final TextView heading;
     private final int limit;
-    private final LinearLayout panel;
     private boolean fitContent;
     private final ComponentTheme theme;
     private final int accent, foreground;
@@ -38,8 +37,9 @@ public final class FormSheet extends Overlay {
         dock.surface().overlayColor(background);
         dock.onClosed(() -> post(this::finish));
         addView(dock, -1, -1);
-        dock.onOutside(this::dismiss);
-        panel = new LinearLayout(getContext());
+        dock.asForm(this::dismiss);
+        followKeyboard();
+        LinearLayout panel = new LinearLayout(getContext());
         panel.setOrientation(LinearLayout.VERTICAL);
         int side = dp(theme.get(FORM_PADDING));
         panel.setPadding(side, 0, side, dp(theme.get(FORM_BOTTOM_PADDING)));
@@ -77,7 +77,7 @@ public final class FormSheet extends Overlay {
         body.setOrientation(LinearLayout.VERTICAL);
         body.setPadding(0, dp(14), 0, dp(10));
         scroll.addView(body, -1, -2);
-        panel.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        panel.addView(scroll, -1, -1);
         title(title);
     }
 
@@ -156,14 +156,17 @@ public final class FormSheet extends Overlay {
         int height = Math.max(1, h - safe.top - keyboard);
         int inset = keyboard > 0 ? 0 : safe.bottom;
         int maxWidth = width >= dp(600) ? Math.min(dp(theme.get(FORM_MAX_WIDTH)), Math.round(width * .86f)) : width;
-        int cap = Math.min(limit, Math.max(1, height - inset));
-        if (fitContent) {
-            int exact = MeasureSpec.makeMeasureSpec(maxWidth, MeasureSpec.EXACTLY);
-            panel.measure(exact, MeasureSpec.makeMeasureSpec(cap, MeasureSpec.AT_MOST));
-            cap = Math.min(cap, panel.getMeasuredHeight() + dock.surface().getPaddingTop());
-        }
-        dock.configure(maxWidth, keyboard > 0 ? 1 : width > height ? .90f : .75f, cap, inset);
-        dock.measure(widthSpec, MeasureSpec.makeMeasureSpec(Math.max(1, h - keyboard), MeasureSpec.EXACTLY));
+        int viewport = Math.max(1, h - keyboard);
+        float fraction = keyboard > 0 ? 1 : width > height ? .90f : .75f;
+        int cap = Math.min(limit, Math.max(0, height - inset));
+        int budget = Math.min(cap, Math.round((viewport - inset) * fraction));
+        dock.configureForm(maxWidth, Math.min(viewport, budget + inset), inset, fitContent);
+        if (!keyboardMoving()) dock.keyboardOffset(keyboard);
+        dock.measure(widthSpec, heightSpec);
+    }
+
+    @Override void onKeyboardFrame(int bottom) {
+        dock.keyboardOffset(bottom);
     }
 
     @Override public void dismiss() {

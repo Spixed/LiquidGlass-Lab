@@ -1,6 +1,8 @@
 package dev.spixed.labui;
 
 import android.graphics.drawable.Drawable;
+import android.os.Looper;
+import android.os.MessageQueue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowInsets;
@@ -11,6 +13,7 @@ import android.widget.TextView;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
@@ -45,15 +48,17 @@ final class SamplePreviews<T> {
             }
             case "表单" -> {
                 LinearLayout actions = ui.row();
-                TextView open = ui.link("打开表单", accent,
-                        () -> binding.showSampleForm(overlayHost, theme.get(), face, text, accent));
+                TextView open = ui.label("打开表单", 14, accent);
+                open.setGravity(Gravity.CENTER);
+                prepare(open, theme, (current, closed) ->
+                        binding.prepareSampleForm(overlayHost, current, face, text, accent, closed));
                 actions.addView(open, ui.weight(48));
                 TextView prompt = ui.label(ThemeBinding.SAMPLE_PROMPT_TITLE, 14, accent);
                 prompt.setGravity(Gravity.CENTER);
                 prompt.setSingleLine();
                 prompt.setEllipsize(android.text.TextUtils.TruncateAt.END);
-                prompt.setOnClickListener(v -> binding.showSamplePrompt(overlayHost, theme.get(), face, text, accent,
-                        (nameValue, favorite) -> prompt.setText(favorite ? "★ " + nameValue : nameValue)));
+                prepare(prompt, theme, (current, closed) -> binding.prepareSamplePrompt(overlayHost, current,
+                        face, text, accent, (value, favorite) -> prompt.setText(favorite ? "★ " + value : value), closed));
                 actions.addView(prompt, ui.weight(48));
                 yield actions;
             }
@@ -73,5 +78,46 @@ final class SamplePreviews<T> {
             case "卡片" -> binding.createSampleCardStack(ui.host(), face, accent, detail, ui);
             default -> null;
         };
+    }
+
+    // Build each sample once while the preview is idle. A slider edit replaces the immutable
+    // theme, so opening always checks the snapshot before consuming the prepared view tree.
+    private void prepare(View button, Supplier<T> theme, BiFunction<T, Runnable, Runnable> factory) {
+        class Sample implements View.OnAttachStateChangeListener, MessageQueue.IdleHandler {
+            private T preparedFor;
+            private Runnable show;
+
+            void schedule() {
+                if (button.isAttachedToWindow()) Looper.myQueue().addIdleHandler(this);
+            }
+
+            @Override public boolean queueIdle() {
+                if (button.isShown()) {
+                    preparedFor = theme.get();
+                    show = factory.apply(preparedFor, this::schedule);
+                }
+                return false;
+            }
+
+            void open(View view) {
+                Looper.myQueue().removeIdleHandler(this);
+                T current = theme.get();
+                Runnable action = current == preparedFor && show != null ? show : factory.apply(current, this::schedule);
+                show = null;
+                preparedFor = null;
+                action.run();
+            }
+
+            @Override public void onViewAttachedToWindow(View view) { schedule(); }
+
+            @Override public void onViewDetachedFromWindow(View view) {
+                Looper.myQueue().removeIdleHandler(this);
+                show = null;
+                preparedFor = null;
+            }
+        }
+        Sample sample = new Sample();
+        button.addOnAttachStateChangeListener(sample);
+        button.setOnClickListener(sample::open);
     }
 }

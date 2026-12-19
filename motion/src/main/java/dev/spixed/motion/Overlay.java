@@ -4,11 +4,13 @@ import android.graphics.Insets;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.WindowInsets;
+import android.view.WindowInsetsAnimation;
 import android.widget.FrameLayout;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import java.util.IdentityHashMap;
+import java.util.List;
 
 /** An in-window overlay keeps its material in the host's coordinate system. */
 public abstract class Overlay extends FrameLayout {
@@ -18,6 +20,7 @@ public abstract class Overlay extends FrameLayout {
     private Runnable closed;
     Insets safe = Insets.NONE;
     int keyboard;
+    private WindowInsetsAnimation keyboardAnimation;
     boolean closing;
 
     Overlay(FrameLayout host) {
@@ -29,16 +32,46 @@ public abstract class Overlay extends FrameLayout {
         setOnApplyWindowInsetsListener((v, window) -> {
             Insets next = window.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
             int ime = window.getInsets(WindowInsets.Type.ime()).bottom;
-            if (!safe.equals(next) || keyboard != ime) {
+            if (!safe.equals(next)) {
                 safe = next;
                 keyboard = ime;
                 requestLayout();
+            } else if (keyboard != ime) {
+                keyboard = ime;
+                onKeyboardChanged();
             }
             return window;
         });
     }
 
     final int dp(float value) { return Math.round(value * getResources().getDisplayMetrics().density); }
+
+    void onKeyboardChanged() { requestLayout(); }
+
+    // Insets describe the end layout before the IME starts moving. Only animate the offset.
+    final void followKeyboard() {
+        setWindowInsetsAnimationCallback(new WindowInsetsAnimation.Callback(
+                WindowInsetsAnimation.Callback.DISPATCH_MODE_CONTINUE_ON_SUBTREE) {
+            @Override public void onPrepare(@NonNull WindowInsetsAnimation animation) {
+                if ((animation.getTypeMask() & WindowInsets.Type.ime()) != 0) keyboardAnimation = animation;
+            }
+
+            @Override public @NonNull WindowInsets onProgress(@NonNull WindowInsets insets,
+                    @NonNull List<WindowInsetsAnimation> running) {
+                if (keyboardAnimation != null) onKeyboardFrame(insets.getInsets(WindowInsets.Type.ime()).bottom);
+                return insets;
+            }
+
+            @Override public void onEnd(@NonNull WindowInsetsAnimation animation) {
+                if (animation != keyboardAnimation) return;
+                keyboardAnimation = null;
+                onKeyboardFrame(keyboard);
+            }
+        });
+    }
+
+    final boolean keyboardMoving() { return keyboardAnimation != null; }
+    void onKeyboardFrame(int bottom) { }
 
     public abstract void dismiss();
     public final void onClosed(@Nullable Runnable task) { closed = task; }
@@ -90,6 +123,7 @@ public abstract class Overlay extends FrameLayout {
     }
 
     @Override protected void onDetachedFromWindow() {
+        keyboardAnimation = null;
         hidden.forEach(View::setImportantForAccessibility);
         hidden.clear();
         super.onDetachedFromWindow();

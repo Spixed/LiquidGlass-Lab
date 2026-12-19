@@ -40,7 +40,6 @@ public final class EntryField extends LinearLayout {
             }
         };
         ring.setColor(0);
-        surface.setForeground(ring);
         LinearLayout row = new LinearLayout(context);
         row.setGravity(Gravity.CENTER_VERTICAL);
         surface.addView(row, new android.widget.FrameLayout.LayoutParams(-1, -2, Gravity.CENTER_VERTICAL));
@@ -99,7 +98,7 @@ public final class EntryField extends LinearLayout {
         surface.corners(theme.get(FIELD_CORNER));
         ring.setCornerRadius(dp(theme.get(FIELD_CORNER)));
         stroke = dp(theme.get(FIELD_STROKE));
-        if (customPalette) outline(focus.value());
+        if (customPalette) updateRing();
         else colors(theme.color(ComponentTheme.Color.FIELD_SURFACE), theme.color(ComponentTheme.Color.FIELD_TEXT_COLOR),
                 theme.color(ComponentTheme.Color.FIELD_ACCENT));
     }
@@ -118,12 +117,25 @@ public final class EntryField extends LinearLayout {
         input.setHintTextColor(secondary);
         clear.setTextColor(secondary);
         pen.setColor(secondary);
+        updateRing();
+    }
+
+    private void updateRing() {
+        ring.setStroke(stroke, accent | 0xff000000);
         outline(focus.value());
     }
 
     private void outline(float value) {
-        int alpha = Math.round(255 * Math.max(0, Math.min(1, value)));
-        ring.setStroke(stroke, (accent & 0xffffff) | (alpha << 24));
+        ring.setAlpha(Math.round(255 * Math.max(0, Math.min(1, value))));
+        invalidate();
+    }
+
+    @Override protected void dispatchDraw(@NonNull Canvas canvas) {
+        super.dispatchDraw(canvas);
+        // Animating the focus ring must not re-record the glass beneath the editor.
+        if (ring.getAlpha() == 0 || surface.getVisibility() != VISIBLE) return;
+        ring.setBounds(surface.getLeft(), surface.getTop(), surface.getRight(), surface.getBottom());
+        ring.draw(canvas);
     }
 
     public void search(boolean enabled) {

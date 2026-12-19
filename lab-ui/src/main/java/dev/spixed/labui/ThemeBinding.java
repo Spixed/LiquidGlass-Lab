@@ -39,12 +39,12 @@ public interface ThemeBinding<T> {
     void showMenu(FrameLayout overlayHost, T theme, int face, int text, int accent,
                   View anchor, List<MenuEntry> entries);
 
-    void showSampleForm(FrameLayout overlayHost, T theme, int face, int text, int accent);
+    Runnable prepareSampleForm(FrameLayout overlayHost, T theme, int face, int text, int accent, Runnable closed);
 
     String SAMPLE_PROMPT_TITLE = "新建相册";
 
-    void showSamplePrompt(FrameLayout overlayHost, T theme, int face, int text, int accent,
-                          java.util.function.BiConsumer<String, Boolean> onConfirm);
+    Runnable prepareSamplePrompt(FrameLayout overlayHost, T theme, int face, int text, int accent,
+                                 java.util.function.BiConsumer<String, Boolean> onConfirm, Runnable closed);
 
     View createSampleOptionRow(Activity host, int text, int accent);
 

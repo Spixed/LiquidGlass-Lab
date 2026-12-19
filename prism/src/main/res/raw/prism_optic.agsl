@@ -1,5 +1,6 @@
 uniform shader underlay;
 uniform float2 origin;
+uniform float2 pixelSize; // view pixels per texel of the finish target
 uniform float2 extent;
 uniform float4 crop;
 uniform float4 lighting; // light direction, line width and cutoff
@@ -32,7 +33,7 @@ float4 readPlate(float2 p) {
 }
 
 half4 main(float2 pixel) {
-    float2 v = pixel - origin;
+    float2 v = (pixel - origin) * pixelSize;
     float distanceToRim = boundary(v);
     float inward = max(-distanceToRim, 0.0);
     float solid = min(1.0, 0.25 * inward * inward);
@@ -53,7 +54,7 @@ half4 main(float2 pixel) {
     float travel = profile.w * tangent * inversesqrt(max(0.0004, 1.0 - tangent * tangent));
     float2 toFinger = (v - fingertip.xy) / unit;
     float pressure = fingertip.z * exp(-dot(toFinger, toFinger) / 3200.0);
-    float2 offset = n * travel;
+    float2 offset = n * travel / pixelSize;
     float2 ray = pixel - offset;
     float4 sampleColor = readPlate(ray);
     float3 base = sampleColor.rgb;

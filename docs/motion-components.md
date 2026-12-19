@@ -60,7 +60,7 @@
 | `Overlay` | 窗口内浮层基类，自动管理焦点、底层读屏隐藏与 Esc/返回键 | 在 Activity 返回键回调中优先调用 `Overlay.dismissTop(host)`，返回 `true` 表示已消费 |
 | `Flyout` | 从触发控件可逆展开的锚点菜单 | `new Flyout(host, theme, bg, fg, accent)`、`item(label, icon, selected, action)`、`show(anchor)`、`dismiss()`、`onClosed` |
 | `FormSheet` | 基于 `Dock` 的单档滚动分组表单，自带返回按钮 | `group(name [, cmd, action])`、`option(label, Kind, checked, action)`、`content()`、`fitContent(true)`、`show()`、`dismiss()` |
-| `InputPrompt` | 跟随输入法升降的单行输入浮层，可附加勾选项 | `input()`、`option(label, checked)`、`onConfirm((text, checked) -> …)`、`show()`、`dismiss()` |
+| `InputPrompt` | 跟随输入法升降的单行输入浮层，可附加前置复选行 | `input()`、`field()`、`surface()`、`option(label, checked)`、`onConfirm((text, checked) -> …)`、`show()`、`dismiss()` |
 | `OptionRow` | 整行触控选项，支持 `ACTION`、`RADIO`、`CHECK`、`SWITCH` 四种模式 | `palette(fg, accent)`、`icon(drawable)`、`setChecked(boolean)`、`applyTheme(theme)` |
 | `EntryField` | 带清空按钮和焦点描边的单行输入框 | `input()` 返回 `EditText`、`search(true)` 开启搜索图标与 IME 搜索动作、`palette(surface, fg, accent)`、`applyTheme(theme)` |
 | `CardStack` | 支持横滑、方向键与无障碍步进的卡片堆叠（仅当前卡暴露给读屏） | 直接 `addView` 添加卡片、`select(index, animate)`、`selected()`、`onChange`、`applyTheme(theme)` |
@@ -70,3 +70,19 @@
 
 > [!NOTE]
 > `FormSheet` 返回键与 `EntryField` 清空键的无障碍描述分别使用共享资源 `liquidglass_form_back` 与 `liquidglass_field_clear`（内置英文与中文），应用可在自身 `values-*` 目录覆盖翻译。
+
+### 表单、输入浮层与键盘
+
+用 `FormSheet` 展示分组选项或多字段表单。调用 `fitContent(true)` 后，短表单按内容收紧，长表单在标题下滚动。向 `content()` 添加 `EntryField` 后，可用 `field.input().requestFocus()` 指定初始焦点。
+
+单行命名用 `InputPrompt`。它会自动聚焦、全选初始文字并请求键盘。可选的复选行使用前置圆形勾选标记，点整行都可切换。确认按钮和键盘完成键都会去除首尾空白，空名称会显示错误。取消、点外部或返回只关闭浮层。
+
+```java
+InputPrompt prompt = new InputPrompt(root, theme, "新建相册", surfaceColor, textColor, accentColor);
+prompt.input().setText("新建相册");
+prompt.option("添加到常用相册", false);
+prompt.onConfirm((name, favorite) -> label.setText(favorite ? "★ " + name : name));
+prompt.show();
+```
+
+宿主应将系统栏和输入法的 `WindowInsets` 继续分发给浮层。系统提供动画进度时，面板随键盘逐帧平移。在空间较小的窗口中，内容区会缩短并允许滚动。需要接着打开另一个浮层时，在 `onClosed` 回调里调用下一次 `show()`。

@@ -103,7 +103,7 @@ public final class AtelierActivity extends Activity {
 
         dockController = new AtelierDock(ui, root, nav, workspace, lab, this::updatePoster);
         previewController = new MotionPreviewController(ui, root, lab, new MotionPreviewController.Host() {
-            @Override public boolean isActive() { return resumed && !dockController.isOpen(); }
+            @Override public boolean isActive() { return previewActive(); }
             @Override public Insets insets() { return insets; }
             @Override public void styleNavigation(ChoiceRail rail) { ui.styleNavigation(rail, color, dark, lab); }
             @Override public void openDock(Dock.Stop stop) { dockController.open(stop, insets, scene, speed, height); }
@@ -121,14 +121,18 @@ public final class AtelierActivity extends Activity {
             boolean keyboardChanged = keyboard != nextKeyboard;
             insets = nextSafe;
             keyboard = nextKeyboard;
-            boolean modalOpen = root.getChildCount() > 0 && root.getChildAt(root.getChildCount() - 1) instanceof Overlay;
-            if (safeChanged || (keyboardChanged && !modalOpen)) fit();
+            if (safeChanged || (keyboardChanged && !overlayOpen())) fit();
             return window;
         });
         root.setOnHierarchyChangeListener(new ViewGroup.OnHierarchyChangeListener() {
-            @Override public void onChildViewAdded(View parent, View child) { }
+            @Override public void onChildViewAdded(View parent, View child) {
+                if (child instanceof Overlay) updatePoster();
+            }
             @Override public void onChildViewRemoved(View parent, View child) {
-                if (child instanceof Overlay) fit();
+                if (child instanceof Overlay) {
+                    updatePoster();
+                    fit();
+                }
             }
         });
         root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
@@ -239,8 +243,7 @@ public final class AtelierActivity extends Activity {
         boolean pinned = !wide && page == 2 && (!motionPage || lab.compactPreview())
                 && room >= ui.px(360) && keyboard == 0;
         // Keep the current scroll owner throughout IME resize, including composition.
-        boolean modalOpen = root.getChildAt(root.getChildCount() - 1) instanceof Overlay;
-        boolean keepOwner = styleContent != null && (styleContent.hasFocus() || modalOpen);
+        boolean keepOwner = styleContent != null && (styleContent.hasFocus() || overlayOpen());
         boolean separate = wide || (keepOwner ? styleContent.getParent() == intro : pinned);
         boolean compact = width < ui.px(360) || wide && width < ui.px(640);
         int side = Math.max(ui.px(compact ? 10 : 18), (width - sideNav - ui.px(wide ? 1100 : 524)) / 2);
@@ -511,8 +514,16 @@ public final class AtelierActivity extends Activity {
         ui.styleNavigation(nav, color, dark, lab);
     }
 
+    private boolean overlayOpen() {
+        return root.getChildAt(root.getChildCount() - 1) instanceof Overlay;
+    }
+
+    private boolean previewActive() {
+        return resumed && !dockController.isOpen() && !overlayOpen();
+    }
+
     private void updatePoster() {
-        boolean active = resumed && !dockController.isOpen();
+        boolean active = previewActive();
         if (poster != null) poster.set(mixer == null ? ui.ink : draft, scene, speed, height, playing && active);
         previewController.syncPlayback(active);
     }

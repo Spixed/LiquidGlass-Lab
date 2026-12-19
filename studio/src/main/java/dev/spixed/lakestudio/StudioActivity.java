@@ -37,12 +37,15 @@ import dev.spixed.prism.ChoiceRail;
 import dev.spixed.prism.CollapsingTitle;
 import dev.spixed.prism.ComponentTheme;
 import dev.spixed.prism.Dock;
+import dev.spixed.prism.FormSheet;
 import dev.spixed.prism.GlassStyle;
 import dev.spixed.prism.GlassStyle.Role;
 import dev.spixed.prism.GlassTuning;
+import dev.spixed.prism.InputPrompt;
 import dev.spixed.prism.LensButton;
 import dev.spixed.prism.Optics;
 import dev.spixed.prism.Overlay;
+import dev.spixed.prism.Pane;
 import dev.spixed.prism.Stage;
 import dev.spixed.prism.TopFade;
 
@@ -76,13 +79,16 @@ public final class StudioActivity extends Activity {
     private ImageView sheetPicture;
     private ChoiceRail tabs;
     private Dock dock, preparedDock;
+    // A transparent input leaves the material tint and edge light visible while PixelCopy runs.
+    // Even one frame referencing the entire live Stage here stalls RenderThread.prepareTree.
+    private final Bitmap pendingScene = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888);
+    private int captureGeneration;
     private GlassStyle styleSheet;
     private StudioLab lab;
     private GlassTuning tuning;
     private Runnable previewBinding;
 
     private final Runnable recolor = () -> visit(page);
-    private final Runnable captureTimeout = () -> attachDock(dock, null);
     private final Runnable prepareDock = () -> {
         if (page == 0 && dock == null && preparedDock == null && !isDestroyed()) {
             var built = dockHelper.createDock(root, safe, lake, styleSheet, tuning, lab);
@@ -205,15 +211,41 @@ public final class StudioActivity extends Activity {
         root.addView(pages, ui.fill());
         root.setOnHierarchyChangeListener(new ViewGroup.OnHierarchyChangeListener() {
             @Override public void onChildViewAdded(View parent, View child) {
-                if (child instanceof Overlay) animateScene();
+                if (child instanceof Overlay) {
+                    pageBuilder.playback(false);
+                    animateScene();
+                    Pane surface = modalSurface(child);
+                    if (surface != null && root.isHardwareAccelerated()) captureModal(surface);
+                }
             }
 
             @Override public void onChildViewRemoved(View parent, View child) {
                 if (child instanceof Overlay) {
+                    Pane surface = modalSurface(child);
+                    if (surface != null) {
+                        captureGeneration++;
+                        surface.sceneSnapshot(null);
+                    }
+                    pageBuilder.playback(resumed);
                     animateScene();
                     position();
                 }
             }
+        });
+    }
+
+    private static Pane modalSurface(View child) {
+        if (child instanceof FormSheet form) return form.surface();
+        if (child instanceof InputPrompt prompt) return prompt.surface();
+        return null;
+    }
+
+    private void captureModal(Pane surface) {
+        int generation = captureGeneration;
+        surface.sceneSnapshot(pendingScene);
+        dockHelper.capturePage(root, frame -> {
+            if (generation != captureGeneration || isDestroyed()) return;
+            surface.sceneSnapshot(frame != null ? frame : dockHelper.fallbackSnapshot(root, pages));
         });
     }
 
@@ -416,7 +448,7 @@ public final class StudioActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         resumed = true;
-        pageBuilder.playback(true);
+        pageBuilder.playback(!overlayOpen());
         animateScene();
     }
 
@@ -433,7 +465,6 @@ public final class StudioActivity extends Activity {
     @Override protected void onDestroy() {
         root.removeCallbacks(readBars);
         root.removeCallbacks(prepareDock);
-        root.removeCallbacks(captureTimeout);
         pageBuilder.cancelAnimations();
         content.removeCallbacks(recolor);
         getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(back);
@@ -643,7 +674,6 @@ public final class StudioActivity extends Activity {
         }
         pages.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         dock.onClosed(() -> {
-            root.removeCallbacks(captureTimeout);
             pages.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
             getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(dismiss);
             Dock old = dock;
@@ -662,12 +692,16 @@ public final class StudioActivity extends Activity {
             Dock pending = dock;
             root.post(() -> {
                 if (pending == dock && !isDestroyed()) {
-                    dockHelper.capturePage(root, pending, captureTimeout, this::attachDock);
+                    captureDock(pending);
                 }
             });
         } else {
-            dockHelper.capturePage(root, dock, captureTimeout, this::attachDock);
+            captureDock(dock);
         }
+    }
+
+    private void captureDock(Dock pending) {
+        dockHelper.capturePage(root, frame -> attachDock(pending, frame));
     }
 
     @Override public boolean dispatchTouchEvent(MotionEvent event) {
@@ -678,7 +712,6 @@ public final class StudioActivity extends Activity {
 
     private void attachDock(Dock pending, Bitmap frame) {
         if (pending == null || pending != dock || pending.getParent() != null || isDestroyed()) return;
-        root.removeCallbacks(captureTimeout);
         if (frame == null) frame = dockHelper.fallbackSnapshot(root, pages);
         pending.surface().sceneSnapshot(frame);
         root.addView(pending, ui.fill());

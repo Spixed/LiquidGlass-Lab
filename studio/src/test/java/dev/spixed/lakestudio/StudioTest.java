@@ -24,6 +24,7 @@ import dev.spixed.prism.ChoiceRail;
 import dev.spixed.prism.Dock;
 import dev.spixed.prism.DropRail;
 import dev.spixed.prism.EntryField;
+import dev.spixed.prism.FormSheet;
 import dev.spixed.prism.InputPrompt;
 import dev.spixed.prism.LensButton;
 import dev.spixed.prism.Level;
@@ -54,12 +55,15 @@ import java.util.function.Predicate;
 
 @RunWith(RobolectricTestRunner.class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = 33, qualifiers = "w400dp-h900dp-mdpi")
+@Config(sdk = 33, qualifiers = "w400dp-h900dp-mdpi", shadows = StudioTest.Capture.class)
 public class StudioTest {
     private Stage root;
     private ActivityController<StudioActivity> controller;
 
     @Before public void launch() throws Exception {
+        Capture.requests = 0;
+        Capture.delay = 16;
+        Capture.destination = null;
         ShadowChoreographer.setPaused(true);
         controller = Robolectric.buildActivity(StudioActivity.class).setup();
         StudioActivity studio = controller.get();
@@ -98,6 +102,7 @@ public class StudioTest {
         return text;
     }
 
+    // Robolectric's PixelCopy replays the window with an unavailable native RuntimeShader binding.
     @Implements(PixelCopy.class)
     public static class Capture {
         static int requests;
@@ -112,10 +117,8 @@ public class StudioTest {
         }
     }
 
-    @Test @Config(shadows = Capture.class)
+    @Test
     public void buttonSettlesBeforeTheSheetGoesAway() {
-        Capture.requests = 0;
-        Capture.delay = 16;
         LensButton launcher = (LensButton) title("打开面板").getParent();
         tick(26);
         Dock prepared = ReflectionHelpers.getField(controller.get(), "preparedDock");
@@ -141,9 +144,8 @@ public class StudioTest {
         assertSame(launcher, title("打开面板").getParent());
     }
 
-    @Test @Config(shadows = Capture.class)
+    @Test
     public void lateCopyCannotReplaceTheFallbackOrReopenTheSheet() {
-        Capture.requests = 0;
         Capture.delay = 2000;
         ((View) title("打开面板").getParent()).performClick();
         tick(12);
@@ -156,6 +158,42 @@ public class StudioTest {
         tick(140);
         assertEquals(1, Capture.requests);
         assertEquals(1, root.getChildCount());
+    }
+
+    @Test
+    public void modalGlassNeverReferencesThePageWhilePixelCopyIsPending() {
+        Capture.delay = 48;
+        title("材质").performClick();
+        title("自定义").performClick();
+        title("表单").performClick();
+        tick(15);
+        title("打开表单").performClick();
+        FormSheet form = (FormSheet) root.getChildAt(1);
+        Bitmap pending = ReflectionHelpers.getField(form.surface(), "snapshot");
+        assertNotNull(pending);
+        assertNotSame(Capture.destination, pending);
+        tick(6);
+        assertSame(Capture.destination, ReflectionHelpers.getField(form.surface(), "snapshot"));
+        assertEquals((root.getWidth() + 3) / 4, Capture.destination.getWidth());
+        form.dismiss();
+        tick(90);
+        assertNull(ReflectionHelpers.getField(form.surface(), "snapshot"));
+
+        Capture.delay = 320;
+        title("新建相册").performClick();
+        InputPrompt prompt = (InputPrompt) root.getChildAt(1);
+        assertSame(pending, ReflectionHelpers.getField(prompt.surface(), "snapshot"));
+        assertSame(prompt.input(), root.findFocus());
+        tick(9);
+        Bitmap fallback = ReflectionHelpers.getField(prompt.surface(), "snapshot");
+        assertNotSame(Capture.destination, fallback);
+        assertEquals((root.getHeight() + 3) / 4, fallback.getHeight());
+        tick(22);
+        assertSame(fallback, ReflectionHelpers.getField(prompt.surface(), "snapshot"));
+        assertEquals(2, Capture.requests);
+        prompt.dismiss();
+        tick(90);
+        assertNull(ReflectionHelpers.getField(prompt.surface(), "snapshot"));
     }
 
     @Test public void captionIsBelowTheMovingLensAndIncludedInItsSource() {
@@ -825,9 +863,14 @@ public class StudioTest {
         title("材质").performClick();
         title("自定义").performClick();
         title("表单").performClick();
+        tick(15);
+        Level padding = field("表单顶部留白");
+        padding.setProgress(padding.getMax());
         title("打开表单").performClick();
         tick(80);
-        assertGlass(((dev.spixed.prism.FormSheet) root.getChildAt(1)).surface());
+        Pane surface = ((dev.spixed.prism.FormSheet) root.getChildAt(1)).surface();
+        assertGlass(surface);
+        assertEquals(ComponentTheme.Key.FORM_TOP_PADDING.max, surface.componentTheme().get(ComponentTheme.Key.TOP_PADDING), 0);
         OptionRow name = (OptionRow) title("按名称");
         OptionRow time = (OptionRow) title("按时间");
         OptionRow details = (OptionRow) title("显示说明");
@@ -842,6 +885,9 @@ public class StudioTest {
         title("完成").performClick();
         tick(100);
         assertNull(find(root, v -> v instanceof dev.spixed.prism.FormSheet));
+        title("打开表单").performClick();
+        assertTrue(((OptionRow) title("按名称")).isChecked());
+        assertTrue(((OptionRow) title("显示说明")).isChecked());
     }
 
     @Test public void colorInputValidatesAndEveryGroupCanRebind() {

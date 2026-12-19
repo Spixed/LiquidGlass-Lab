@@ -5,6 +5,7 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapShader;
 import android.graphics.Canvas;
 import android.graphics.Matrix;
+import android.graphics.Outline;
 import android.graphics.Paint;
 import android.graphics.Rect;
 import android.graphics.RectF;
@@ -12,6 +13,7 @@ import android.graphics.RenderNode;
 import android.graphics.Shader;
 import android.util.AttributeSet;
 import android.view.View;
+import android.view.ViewOutlineProvider;
 import android.view.ViewTreeObserver;
 import android.widget.FrameLayout;
 import android.widget.TextView;
@@ -20,6 +22,11 @@ import androidx.annotation.Nullable;
 
 /** A glass surface. Descendants see the finished surface, excluding its text and controls. */
 public class Pane extends FrameLayout {
+    private static final ViewOutlineProvider ACTION_OUTLINE = new ViewOutlineProvider() {
+        @Override public void getOutline(View view, Outline outline) {
+            outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), ((Pane) view).cornerRadius());
+        }
+    };
     private final Matrix relative = new Matrix();
     private final Matrix lastDrawn = new Matrix();
     private final Paint brush = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
@@ -27,6 +34,7 @@ public class Pane extends FrameLayout {
     private final Rect visible = new Rect();
     private final ViewTreeObserver.OnPreDrawListener tracker = this::track;
     private Optics optics = Optics.clear(0x35ffffff);
+    private Optics panelField;
     private OpticalStack stack;
     private View source;
     private TextView caption;
@@ -61,19 +69,24 @@ public class Pane extends FrameLayout {
 
     void overlayColor(int color) {
         if (this instanceof Notice) material(Optics.overlay(color, 120, 2.5f, .5f));
-        else if (this instanceof LensButton) material(Optics.overlay(color, 56, 0, 1));
-        else if (getParent() instanceof Dock) material(Optics.overlay(color, 128, 14, .125f));
+        else if (this instanceof LensButton) {
+            material(Optics.overlay(color, 56, 0, 1).onFilteredPanel());
+            setOutlineProvider(ACTION_OUTLINE);
+            setClipToOutline(true);
+        } else if (getParent() instanceof Dock) material(Optics.overlay(color, 128, 14, .125f));
         else if (getParent() instanceof InputPrompt) material(Optics.overlay(color, 120, 8, .25f));
         else material(Optics.overlay(color, 112, 5, .5f));
     }
 
     void fieldColor(int color) {
         material(Optics.overlay(color, 96, 2, .5f));
+        panelField = optics.onFilteredPanel();
     }
 
     public void material(@NonNull Optics value) {
-        if (!optics.equals(value)) {
+        if (!optics.equals(value) || panelField != null) {
             optics = java.util.Objects.requireNonNull(value);
+            panelField = null;
             invalidate();
         }
     }
@@ -95,6 +108,7 @@ public class Pane extends FrameLayout {
     public void corners(float dp) {
         if (!(dp >= 0)) throw new IllegalArgumentException("Corner size must be non-negative");
         radius = dp * getResources().getDisplayMetrics().density;
+        if (getClipToOutline()) invalidateOutline();
         invalidate();
     }
 
@@ -184,8 +198,38 @@ public class Pane extends FrameLayout {
 
     private void mapSource() {
         relative.reset();
+        // Keep movement shared with the enclosing glass out of the transform. A round
+        // trip through screen coordinates produces different subpixel errors each frame.
+        if (source instanceof Pane) {
+            View item = this;
+            while (item != source) {
+                View parent = (View) item.getParent();
+                relative.postConcat(item.getMatrix());
+                relative.postTranslate(item.getLeft() - parent.getScrollX(), item.getTop() - parent.getScrollY());
+                item = parent;
+            }
+            if (!relative.invert(relative)) relative.reset();
+            return;
+        }
         source.transformMatrixToGlobal(relative);
+        // These single-stop panels translate as a unit. Keep the glass registered to the
+        // landing position, including the IME endpoint, for the entire spring trajectory.
+        if (source instanceof Stage && optics.blur() >= 4) {
+            if (getParent() instanceof InputPrompt prompt) {
+                mapPanel(prompt, -Math.max(0, prompt.keyboard - prompt.safe.bottom));
+                return;
+            }
+            if (getParent() instanceof Dock dock && dock.getParent() instanceof FormSheet form) {
+                mapPanel(dock, dock.getHeight() - getHeight() - form.keyboard);
+                return;
+            }
+        }
         transformMatrixToLocal(relative);
+    }
+
+    private void mapPanel(View parent, int targetTranslationY) {
+        parent.transformMatrixToLocal(relative);
+        relative.postTranslate(parent.getScrollX() - getX(), parent.getScrollY() - getTop() - targetTranslationY);
     }
 
     private boolean mapCaption() {
@@ -228,6 +272,7 @@ public class Pane extends FrameLayout {
         }
         source = image == null ? locate() : null;
         RenderNode parentLayer = null;
+        Optics material = optics;
         int padding = 0;
         boolean frozen = snapshot != null && source instanceof Stage;
         boolean risingModal = getParent() instanceof Dock || getParent() instanceof InputPrompt;
@@ -236,6 +281,7 @@ public class Pane extends FrameLayout {
         if (source instanceof Pane pane && pane.stack != null) {
             boolean navigation = this instanceof RailBase.Indicator && pane instanceof ChoiceRail rail && rail.isNavigation();
             boolean modalParent = pane.getParent() instanceof Dock || pane.getParent() instanceof InputPrompt;
+            if (modalParent && panelField != null && pane.optics.blur() >= 4) material = panelField;
             parentLayer = modalParent ? pane.stack.output : pane.stack.backing(navigation);
             padding = pane.stack.border;
         }
@@ -244,7 +290,10 @@ public class Pane extends FrameLayout {
             lastDrawn.reset();
             return;
         }
-        if (stack == null) stack = new OpticalStack(getResources());
+        if (stack == null) {
+            boolean form = getParent() instanceof Dock dock && dock.getParent() instanceof FormSheet;
+            stack = new OpticalStack(getResources(), form || getParent() instanceof InputPrompt);
+        }
         Canvas capture = stack.start(w, h);
         int base = capture.save();
         if (image != null) {
@@ -292,7 +341,7 @@ public class Pane extends FrameLayout {
         }
         previousCaption.set(captionTransform);
         if (sourceTint != 0) capture.drawColor(sourceTint);
-        stack.finish(valid, optics, radius, hotspotX, hotspotY, pressure);
+        stack.finish(valid, material, radius, hotspotX, hotspotY, pressure);
         int saved = canvas.save();
         canvas.translate(-stack.border, -stack.border);
         canvas.drawRenderNode(stack.output);

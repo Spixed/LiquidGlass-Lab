@@ -19,6 +19,7 @@ import java.util.function.BiConsumer;
 /** A floating, single-value editor with an optional checkbox and paired actions. */
 @android.annotation.SuppressLint("ViewConstructor") // Requires a host in the same window.
 public final class InputPrompt extends Overlay {
+    private final View shade;
     private final Pane surface;
     private final EntryField field;
     private final EditText input;
@@ -27,7 +28,9 @@ public final class InputPrompt extends Overlay {
     private final Spring reveal, lift;
     private final int maxWidth;
     private final Runnable complete = this::finish;
+    private final Runnable showKeyboard = this::requestKeyboard;
     private BiConsumer<String, Boolean> submit;
+    private int heightLimit;
     private boolean started;
 
     public InputPrompt(@NonNull FrameLayout host, @NonNull ComponentTheme theme, @NonNull String title,
@@ -36,12 +39,16 @@ public final class InputPrompt extends Overlay {
         setAccessibilityPaneTitle(title);
         setOnClickListener(v -> dismiss());
         maxWidth = dp(theme.get(FORM_MAX_WIDTH));
+        shade = new View(getContext());
+        shade.setBackgroundColor(0x34000000);
+        shade.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        addView(shade, -1, -1);
         surface = new Pane(getContext());
+        addView(surface);
         surface.applyTheme(theme);
         surface.overlayColor(background);
         surface.corners(30);
         surface.setClickable(true);
-        addView(surface);
         ScrollView viewport = new ScrollView(getContext());
         viewport.setVerticalScrollBarEnabled(false);
         surface.addView(viewport, -1, -2);
@@ -93,6 +100,7 @@ public final class InputPrompt extends Overlay {
         reveal.theme(theme.motion());
         lift.theme(theme.motion());
         lift.resolution(.25);
+        followKeyboard();
     }
 
     private LensButton action(LinearLayout row, int label, int background, int accent) {
@@ -133,11 +141,12 @@ public final class InputPrompt extends Overlay {
         input.setError(null);
         input.requestFocus();
         input.selectAll();
-        input.post(() -> {
-            if (!closing && input.isAttachedToWindow() && input.hasFocus()) {
-                getContext().getSystemService(InputMethodManager.class).showSoftInput(input, 0);
-            }
-        });
+    }
+
+    private void requestKeyboard() {
+        if (!closing && input.isAttachedToWindow() && input.hasFocus() && keyboard == 0) {
+            getContext().getSystemService(InputMethodManager.class).showSoftInput(input, 0);
+        }
     }
 
     private void accept() {
@@ -154,22 +163,43 @@ public final class InputPrompt extends Overlay {
     @Override protected void onMeasure(int widthSpec, int heightSpec) {
         int w = MeasureSpec.getSize(widthSpec), h = MeasureSpec.getSize(heightSpec);
         setMeasuredDimension(w, h);
+        shade.measure(widthSpec, heightSpec);
         int width = Math.min(maxWidth, w - safe.left - safe.right - dp(36));
-        int height = h - safe.top - Math.max(keyboard, safe.bottom) - dp(36);
+        heightLimit = availableHeight(h);
         surface.measure(MeasureSpec.makeMeasureSpec(Math.max(1, width), MeasureSpec.EXACTLY),
-                MeasureSpec.makeMeasureSpec(Math.max(1, height), MeasureSpec.AT_MOST));
+                MeasureSpec.makeMeasureSpec(heightLimit, MeasureSpec.AT_MOST));
+    }
+
+    private int availableHeight(int height) {
+        return Math.max(1, height - safe.top - Math.max(keyboard, safe.bottom) - dp(36));
+    }
+
+    @Override void onKeyboardChanged() {
+        // A short prompt only translates. Reflow if the scroll viewport hits or leaves its cap.
+        if (!started || surface.getHeight() >= heightLimit || surface.getHeight() > availableHeight(getHeight())) {
+            requestLayout();
+        } else if (!closing && !keyboardMoving()) {
+            lift.seek(Math.max(0, keyboard - safe.bottom));
+        }
+    }
+
+    @Override void onKeyboardFrame(int bottom) {
+        if (!closing) lift.place(Math.max(0, bottom - safe.bottom));
     }
 
     @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
+        shade.layout(0, 0, getWidth(), getHeight());
         int width = surface.getMeasuredWidth();
         int left = safe.left + (getWidth() - safe.left - safe.right - width) / 2;
         int bottom = getHeight() - safe.bottom - dp(18);
         surface.layout(left, bottom - surface.getMeasuredHeight(), left + width, bottom);
         if (!closing) {
-            lift.seek(Math.max(0, keyboard - safe.bottom));
+            if (!keyboardMoving()) lift.seek(Math.max(0, keyboard - safe.bottom));
             if (!started) {
                 started = true;
                 reveal.seek(1);
+                // Let the first layout establish focus before asking the IME to start.
+                postOnAnimation(showKeyboard);
             }
         }
         position();
@@ -180,9 +210,7 @@ public final class InputPrompt extends Overlay {
     }
 
     private void render(float progress) {
-        float alpha = Math.max(0, Math.min(1, progress));
-        setBackgroundColor(Math.round(52 * alpha) << 24);
-        surface.setVisibility(alpha == 0 ? INVISIBLE : VISIBLE);
+        shade.setAlpha(Math.max(0, Math.min(1, progress)));
         position();
         if (closing && !reveal.moving() && progress == 0) post(complete);
     }
@@ -199,6 +227,7 @@ public final class InputPrompt extends Overlay {
 
     @Override protected void onDetachedFromWindow() {
         removeCallbacks(complete);
+        removeCallbacks(showKeyboard);
         super.onDetachedFromWindow();
     }
 }

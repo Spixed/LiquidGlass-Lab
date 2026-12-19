@@ -31,11 +31,13 @@ public final class Dock extends FrameLayout {
     private IntConsumer slide;
     private int inset;
     private int maxWidth = Integer.MAX_VALUE;
-    private float fixedFraction;
-    private int fixedLimit;
-    private Runnable outside;
-
-    void onOutside(Runnable task) { outside = task; }
+    private int formHeightSpec;
+    private int keyboardOffset;
+    private Runnable dismissForm;
+    private int shadeColor = 0x52051d23;
+    private boolean visible;
+    private float startY, startHeight;
+    private VelocityTracker velocity;
 
     /** Cap the width of both the sheet and the handle, leaving the scrim full-screen. */
     public void maxWidth(float dp) {
@@ -46,30 +48,26 @@ public final class Dock extends FrameLayout {
         requestLayout();
     }
 
-    void fixedHeight(float fraction, int limit) {
-        if (fixedFraction == fraction && fixedLimit == limit) return;
-        fixedFraction = fraction;
-        fixedLimit = limit;
+    void asForm(Runnable dismiss) {
+        dismissForm = dismiss;
         grip.setVisibility(GONE);
-        requestLayout();
     }
 
-    /** Apply layout constraints from FormSheet.onMeasure without scheduling a second layout pass. */
-    void configure(int widthLimitPx, float fraction, int heightLimitPx, int bottomInsetPx) {
-        maxWidth = Math.max(1, widthLimitPx);
-        fixedFraction = fraction;
-        fixedLimit = heightLimitPx;
-        if (grip.getVisibility() != GONE) grip.setVisibility(GONE);
-        int nextInset = Math.max(0, bottomInsetPx);
-        if (inset != nextInset) {
-            inset = nextInset;
-            surface.setPadding(0, px(TOP_PADDING), 0, inset);
-        }
+    void keyboardOffset(int pixels) {
+        keyboardOffset = pixels;
+        if (visible) position(Math.max(0, Math.min(stops[3], height.value())));
     }
-    private int shadeColor = 0x52051d23;
-    private boolean visible;
-    private float startY, startHeight;
-    private VelocityTracker velocity;
+
+    void configureForm(int width, int limit, int bottomInset, boolean fitContent) {
+        int spec = MeasureSpec.makeMeasureSpec(limit, fitContent ? MeasureSpec.AT_MOST : MeasureSpec.EXACTLY);
+        if (maxWidth == width && formHeightSpec == spec && inset == bottomInset) return;
+        maxWidth = width;
+        formHeightSpec = spec;
+        inset = bottomInset;
+        surface.setPadding(0, px(TOP_PADDING), 0, inset);
+        // The window specs may stay identical when only the panel's limit changes.
+        forceLayout();
+    }
 
     public Dock(@NonNull Context context) {
         super(context);
@@ -80,8 +78,8 @@ public final class Dock extends FrameLayout {
         shade = new View(context);
         shade.setBackgroundColor(shadeColor);
         shade.setOnClickListener(v -> {
-            if (outside == null) close();
-            else outside.run();
+            if (dismissForm == null) close();
+            else dismissForm.run();
         });
         shade.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         addView(shade, new LayoutParams(-1, -1));
@@ -167,17 +165,22 @@ public final class Dock extends FrameLayout {
 
     @Override protected void onMeasure(int widthSpec, int heightSpec) {
         int viewport = MeasureSpec.getSize(heightSpec);
-        int available = Math.max(px(MIN_HEIGHT), viewport - inset - px(TOP_GAP));
-        int high = Math.min(viewport, Math.min(px(HIGH) + inset, available));
         int width = Math.min(MeasureSpec.getSize(widthSpec), maxWidth);
-        surface.getLayoutParams().width = width;
-        grip.getLayoutParams().width = width;
-        if (fixedFraction > 0) {
-            high = Math.min(fixedLimit, Math.round((viewport - inset) * fixedFraction)) + inset;
-            high = Math.max(0, Math.min(high, viewport));
+        int high;
+        if (dismissForm != null) {
+            // The scrolling body gets the height left after the title and surface insets.
+            shade.measure(widthSpec, heightSpec);
+            surface.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), formHeightSpec);
+            high = surface.getMeasuredHeight();
+            setMeasuredDimension(MeasureSpec.getSize(widthSpec), viewport);
+        } else {
+            int available = Math.max(px(MIN_HEIGHT), viewport - inset - px(TOP_GAP));
+            high = Math.min(viewport, Math.min(px(HIGH) + inset, available));
+            surface.getLayoutParams().width = width;
+            grip.getLayoutParams().width = width;
+            surface.getLayoutParams().height = high;
+            super.onMeasure(widthSpec, heightSpec);
         }
-        surface.getLayoutParams().height = high;
-        super.onMeasure(widthSpec, heightSpec);
         stops[1] = Math.min(px(LOW), high);
         stops[2] = Math.min(px(MIDDLE), high);
         stops[3] = high;
@@ -192,16 +195,25 @@ public final class Dock extends FrameLayout {
     }
 
     private void updateShade() {
+        if (dismissForm != null) {
+            // Fade the screen scrim separately. The form samples its resting backdrop once.
+            surface.sourceTint(shadeColor);
+            return;
+        }
         int alpha = Math.round(shade.getAlpha() * android.graphics.Color.alpha(shadeColor));
         surface.sourceTint((shadeColor & 0xffffff) | (alpha << 24));
+    }
+
+    private void position(float open) {
+        surface.setTranslationY(getHeight() - keyboardOffset - open);
+        if (dismissForm == null) grip.setTranslationY(surface.getTranslationY());
     }
 
     private void render(float pixels) {
         float open = Math.max(0, Math.min(stops[3], pixels));
         shade.setAlpha(Math.min(1, open * theme.get(SHADE_GAIN) / Math.max(1, stops[3])));
         updateShade();
-        surface.setTranslationY(getHeight() - open);
-        grip.setTranslationY(surface.getTranslationY());
+        position(open);
         if (slide != null) slide.accept(Math.max(0, Math.round(stops[3] - open)));
         if (visible && !height.moving() && destination == Stop.CLOSED && pixels == 0) {
             visible = false;

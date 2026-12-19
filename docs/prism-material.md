@@ -26,6 +26,13 @@
 | `Pane` | 玻璃表面基类。`corners(dp)` 设置圆角（上限为短边一半）；`picture(bitmap)` 切为居中裁切本地图，传 `null` 恢复实时场景；`sceneSnapshot(bitmap)` 替换冻结快照；`sourceTint(argb)` 在滤波前叠加底色以改善高反差区域可读性。内嵌玻璃自动取样最近的父 `Pane`。 |
 | `Pane.underlay(label)` | 将同一父容器中先添加的 `TextView` 纳入当前玻璃的折射输入，适合可拖动圆钮经过下方说明文字的场景；传 `null` 解除。 |
 
+### 浮层如何取样
+
+- `FormSheet` 和 `InputPrompt` 可直接挂在最外层 `Stage` 上。把需要透过玻璃显示的内容放进第一个子视图。使用默认材质时，浮层提前按展开终点对齐背景，玻璃纹理随浮层移动。键盘改变终点时重新对齐。背景内容变化时 `Stage` 会更新场景。
+- 两种面板的默认材质使用宽高各为窗口 1/4 的场景图。高分辨率面板再根据实际面积缩小折射层，文字、光标和按钮内容按视图原尺寸绘制。输入框和按钮复用父面板的模糊与调色结果，单独计算各自的折射和边光。各层参数见 [设计规范 §4.4](../DESIGN.md#44-表单与输入浮层的渲染预算)。
+- 页面层级较深且浮层打开后背景暂停时，可用 `surface().sceneSnapshot(bitmap)` 隔离底层渲染树。澄湖 Lab 在首帧前先传入透明占位图，随后换成 `PixelCopy` 取得的窗口快照，避免复制期间的首帧仍遍历整页。表单和输入浮层按展开终点取样，三档 `Dock` 按拖动位置取样。传入 `null` 恢复实时场景。参见 [StudioActivity](../studio/src/main/java/dev/spixed/lakestudio/StudioActivity.java) 和 [StudioDockHelper](../studio/src/main/java/dev/spixed/lakestudio/StudioDockHelper.java)。
+- 按住 `ChoiceRail` 时，分段与导航胶囊沿用 Snell 边缘折射。分段默认采用较宽的折射带，液态导航额外混入一部分原场景细节。使用 `glass.raised(false)` 生成分段材质，`glass.raised(true)` 生成导航材质。默认参数见 [设计规范 §5.4](../DESIGN.md#54-各部位默认光学参数)。
+
 ### 渲染边界与硬件要求
 
 - 完整折射、模糊与边光需要**硬件加速**；软件画布与预览模式自动降级为基础圆角蒙色（带本地图时先画图再叠蒙色）。

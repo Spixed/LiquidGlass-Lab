@@ -305,6 +305,8 @@ public class ProgramTest {
         root.plate.beginRecording().drawColor(0xff446677);
         root.plate.endRecording();
         Pane panel = prompt.surface();
+        assertEquals(8, panel.material().blur(), 0);
+        assertEquals(.25f, panel.material().profile().sampling(), 0);
         panel.layout(18, 420, 342, 680);
         RenderNode screen = new RenderNode("test");
         screen.setPosition(0, 0, 360, 720);
@@ -320,6 +322,159 @@ public class ProgramTest {
         }
         assertEquals(90, root.reducedPlate().getWidth());
         assertEquals(180, root.reducedPlate().getHeight());
+    }
+
+    private static Stage modalStage() {
+        android.content.Context context = RuntimeEnvironment.getApplication();
+        Stage root = new Stage(context);
+        root.addView(new android.view.View(context));
+        root.plate.setPosition(0, 0, 360, 720);
+        root.plate.beginRecording().drawColor(0xffe5ebf1);
+        root.plate.endRecording();
+        return root;
+    }
+
+    private static void layoutStage(Stage root) {
+        root.measure(android.view.View.MeasureSpec.makeMeasureSpec(360, android.view.View.MeasureSpec.EXACTLY),
+                android.view.View.MeasureSpec.makeMeasureSpec(720, android.view.View.MeasureSpec.EXACTLY));
+        root.layout(0, 0, 360, 720);
+    }
+
+    private static void record(Pane surface) {
+        RenderNode frame = new RenderNode("modal frame");
+        frame.setPosition(0, 0, 360, 720);
+        surface.onDraw(frame.beginRecording());
+        frame.endRecording();
+    }
+
+    @Test @Config(shadows = RecordingOnly.class)
+    public void modalBackButtonLeavesAllFourCornersClear() {
+        Stage root = modalStage();
+        FormSheet form = new FormSheet(root, ComponentTheme.defaults(), "Form", -1, -2, -3);
+        form.show();
+        layoutStage(root);
+        android.view.ViewGroup panel = (android.view.ViewGroup) form.surface().getChildAt(0);
+        android.view.ViewGroup header = (android.view.ViewGroup) panel.getChildAt(0);
+        LensButton back = (LensButton) header.getChildAt(0);
+        android.graphics.Outline outline = new android.graphics.Outline();
+        back.getOutlineProvider().getOutline(back, outline);
+        assertEquals(0, back.material().shadow(), 0);
+        assertTrue(back.getClipToOutline());
+        assertEquals(back.getWidth(), back.getHeight());
+        assertEquals(back.getWidth() * .5f, outline.getRadius(), 0);
+        assertTrue(back.material().profile().refraction() > 0);
+    }
+
+    @Test @Config(shadows = RecordingOnly.class)
+    public void modalPromptControlsReuseTheParentFiltering() {
+        Stage root = modalStage();
+        InputPrompt prompt = new InputPrompt(root, ComponentTheme.defaults(), "New", -1, -2, -3);
+        prompt.show();
+        layoutStage(root);
+        record(prompt.surface());
+        RecordingOnly.bindings = 0;
+        LensButton confirm = ReflectionHelpers.getField(prompt, "confirm");
+        Pane cancel = (Pane) ((android.view.ViewGroup) confirm.getParent()).getChildAt(0);
+        for (Pane control : new Pane[]{prompt.field().surface(), confirm, cancel}) {
+            record(control);
+            OpticalStack stack = ReflectionHelpers.getField(control, "stack");
+            assertEquals("no intermediate filter layers", 0, (int) ReflectionHelpers.getField(stack, "used"));
+        }
+        assertEquals("one refraction shader per control", 3, RecordingOnly.bindings);
+    }
+
+    @Test @Config(shadows = RecordingOnly.class)
+    public void modalFieldKeepsItsParentCoordinatesDuringFractionalTravel() {
+        Stage root = modalStage();
+        InputPrompt prompt = new InputPrompt(root, ComponentTheme.defaults(), "New", -1, -2, -3);
+        prompt.show();
+        layoutStage(root);
+        Pane panel = prompt.surface();
+        Pane field = prompt.field().surface();
+        record(panel);
+        record(field);
+        android.graphics.Matrix original = new android.graphics.Matrix(ReflectionHelpers.getField(field, "lastDrawn"));
+        for (int i = 0; i < 24; i++) {
+            panel.setTranslationY(180.3f - i * 17.21f);
+            record(field);
+            assertEquals(original, ReflectionHelpers.getField(field, "lastDrawn"));
+        }
+        prompt.field().setTranslationY(7);
+        record(field);
+        assertNotEquals(original, ReflectionHelpers.getField(field, "lastDrawn"));
+    }
+
+    @Test @Config(shadows = RecordingOnly.class)
+    public void modalFormTravelKeepsOneBackdrop() {
+        Stage root = modalStage();
+        FormSheet form = new FormSheet(root, ComponentTheme.defaults(), "Form", -1, -2, -3);
+        form.show();
+        layoutStage(root);
+        checkTravel(form.surface(), 0);
+        form.surface().sceneSnapshot(Bitmap.createBitmap(90, 180, Bitmap.Config.ARGB_8888));
+        checkTravel(form.surface(), 0);
+    }
+
+    @Test @Config(shadows = RecordingOnly.class)
+    public void modalPromptTravelKeepsOneBackdropPerKeyboardTarget() {
+        Stage root = modalStage();
+        InputPrompt prompt = new InputPrompt(root, ComponentTheme.defaults(), "New", -1, -2, -3);
+        prompt.input().setText("New");
+        prompt.option("Favorite", false);
+        prompt.show();
+        layoutStage(root);
+        checkTravel(prompt.surface(), 0);
+        prompt.dispatchApplyWindowInsets(new android.view.WindowInsets.Builder().setInsets(
+                android.view.WindowInsets.Type.ime(), android.graphics.Insets.of(0, 0, 0, 260)).build());
+        layoutStage(root);
+        checkTravel(prompt.surface(), 260);
+        prompt.surface().sceneSnapshot(Bitmap.createBitmap(90, 180, Bitmap.Config.ARGB_8888));
+        checkTravel(prompt.surface(), 260);
+    }
+
+    private static void checkTravel(Pane surface, int keyboard) {
+        java.util.Set<String> inputs = new java.util.HashSet<>();
+        for (int frame = 1; frame <= 24; frame++) {
+            float progress = frame / 24f;
+            if (surface.getParent() instanceof Dock dock) {
+                ReflectionHelpers.callInstanceMethod(dock, "render", ReflectionHelpers.ClassParameter.from(
+                        float.class, surface.getHeight() * progress));
+            } else {
+                surface.setTranslationY((720 - surface.getTop()) * (1 - progress) - keyboard * progress);
+            }
+            record(surface);
+            android.graphics.Matrix sample = ReflectionHelpers.getField(surface, "lastDrawn");
+            int tint = ReflectionHelpers.getField(surface, "sourceTint");
+            inputs.add(sample.toShortString() + tint);
+        }
+        assertEquals("distinct optical inputs in 24 frames", 1, inputs.size());
+        android.graphics.Matrix sample = ReflectionHelpers.getField(surface, "lastDrawn");
+        float[] local = {surface.getX(), surface.getY()};
+        sample.mapPoints(local);
+        assertArrayEquals(new float[]{0, 0}, local, .01f);
+    }
+
+    @Test @Config(shadows = RecordingOnly.class)
+    public void highDensityModalReducesOnlyItsGlassFinishAndPreservesSceneCoordinates() {
+        android.content.Context context = RuntimeEnvironment.getApplication();
+        Stage root = new Stage(context);
+        FormSheet form = new FormSheet(root, ComponentTheme.defaults(), "Form", -1, -2, -3);
+        Pane panel = form.surface();
+        assertEquals(.125f, panel.material().profile().sampling(), 0);
+        OpticalStack stack = new OpticalStack(context.getResources(), true);
+        int width = 1271, height = 1775;
+        RectF frame = new RectF(0, 0, width, height);
+        int w = width + 2 * stack.border, h = height + 2 * stack.border;
+        for (Optics style : new Optics[]{panel.material(), Optics.clear(0x11ffffff), panel.material()}) {
+            stack.start(width, height).drawColor(0xff446677);
+            stack.finish(frame, style, 96, 0, 0, 0);
+            RenderNode output = stack.output;
+            assertEquals(style.blur() >= 4 ? (w + 1) / 2 : w, output.getWidth());
+            assertEquals(w, output.getWidth() * output.getScaleX(), .001);
+            assertEquals(h, output.getHeight() * output.getScaleY(), .001);
+            assertEquals(0, output.getPivotX(), 0);
+            assertEquals(0, output.getPivotY(), 0);
+        }
     }
 
     @Test public void presetRadiiAndMasksAtDefaultTransparency() {
@@ -406,6 +561,7 @@ public class ProgramTest {
     @Test public void bindOptics() {
         RuntimeShader lens = compile(R.raw.prism_optic);
         lens.setFloatUniform("origin", 60, 24);
+        lens.setFloatUniform("pixelSize", 1, 1);
         lens.setFloatUniform("extent", 60, 24);
         lens.setFloatUniform("profile", 24, 2.4f, 10, 5);
         lens.setFloatUniform("finish", 1, .03f, 1, .08f);

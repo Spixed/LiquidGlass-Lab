@@ -15,6 +15,7 @@ import java.util.ArrayList;
 final class OpticalStack {
     // A continuous corner passes through (.78, .78) on its unit diagonal: 2 * .78^p = 1.
     private static final float CORNER_POWER = (float) (Math.log(.5) / Math.log(.78));
+    private static final int MODAL_PIXEL_BUDGET = 512 * 1024;
     final RenderNode output = new RenderNode("Prism finish");
     private final RenderNode input = new RenderNode("Prism cutout");
     private RenderNode composite;
@@ -22,11 +23,9 @@ final class OpticalStack {
     private boolean retainDetail;
     private int surfaceAlpha = 255;
     private final ArrayList<RenderNode> steps = new ArrayList<>();
-    private final RuntimeShader optic;
     private RuntimeShader kernel;
-    private RuntimeShader focus;
-    private RuntimeShader grade;
     private final Resources resources;
+    private final boolean modal;
     private final float density;
     private final RectF crop = new RectF();
     private final RectF previousCrop = new RectF();
@@ -38,11 +37,15 @@ final class OpticalStack {
     private float pyramidScale;
     final int border;
 
-    OpticalStack(Resources resources) {
+    OpticalStack(Resources resources) { this(resources, false); }
+
+    OpticalStack(Resources resources, boolean modal) {
         this.resources = resources;
+        this.modal = modal;
         density = resources.getDisplayMetrics().density;
         border = (int) Math.ceil(20 * density);
-        optic = Programs.create(resources, R.raw.prism_optic);
+        output.setPivotX(0);
+        output.setPivotY(0);
     }
 
     // A node no longer referenced by the window can lose its display list independently
@@ -131,9 +134,11 @@ final class OpticalStack {
         lastForce = force;
         lastX = x;
         lastY = y;
-        optic.setFloatUniform("origin", w * .5f, h * .5f);
+        RuntimeShader optic = Programs.forEffect(resources, R.raw.prism_optic);
+        optic.setFloatUniform("origin", output.getWidth() * .5f, output.getHeight() * .5f);
+        optic.setFloatUniform("pixelSize", output.getScaleX(), output.getScaleY());
         optic.setFloatUniform("extent", halfW, halfH);
-        limit(optic, 1, 1);
+        limit(optic, (float) output.getWidth() / w, (float) output.getHeight() / h);
         float shoulder = material.shoulder() * density;
         float path = density * material.bend();
         float ratio = .8f;
@@ -187,7 +192,7 @@ final class OpticalStack {
             }
         }
         if (material.focusRamp() > 0) {
-            if (focus == null) focus = Programs.create(resources, R.raw.prism_focus);
+            RuntimeShader focus = Programs.forEffect(resources, R.raw.prism_focus);
             limit(focus, (float) sw / w, (float) sh / h);
             focus.setFloatUniform("interval", border * scale, (h - border) * scale);
             focus.setFloatUniform("ramp", .6f, 0);
@@ -199,10 +204,14 @@ final class OpticalStack {
             current = pass(current, focus, sw, sh);
         }
         boolean tinted = material.tint() != 0 && material.focusRamp() == 0;
-        if (material.saturation() != 1 || tinted || (model != null && model.glaze() != 0)) {
+        boolean gradeColor = material.saturation() != 1 || (model != null && model.glaze() != 0);
+        // A simple wash on prefiltered glass can share the refraction input pass.
+        boolean directTint = tinted && current == input && !gradeColor && model != null
+                && model.base() == BlendMode.SRC_OVER && material.shadow() == 0;
+        if (gradeColor || (tinted && !directTint)) {
             RenderEffect effect = null;
             if (material.saturation() != 1) {
-                if (grade == null) grade = Programs.create(resources, R.raw.prism_grade);
+                RuntimeShader grade = Programs.forEffect(resources, R.raw.prism_grade);
                 grade.setFloatUniform("chroma", material.saturation());
                 effect = RenderEffect.createRuntimeShaderEffect(grade, "plane");
             }
@@ -211,7 +220,17 @@ final class OpticalStack {
             current = layer(current, null, sw, sh, effect, 1);
         }
         while (steps.size() > used) steps.remove(steps.size() - 1).discardDisplayList();
-        record(output, current, w, h);
+        // Only the glass is filtered. Text, controls and their hit regions stay in view pixels.
+        // Keep the same target from entry through rest, including the offscreen shadow margin.
+        double scaleOut = 1;
+        if (modal && material.blur() >= 4) {
+            scaleOut = Math.max(.5, Math.min(1, Math.sqrt((double) MODAL_PIXEL_BUDGET / w / h)));
+        }
+        int targetW = (int) Math.ceil(w * scaleOut);
+        int targetH = (int) Math.ceil(h * scaleOut);
+        output.setScaleX((float) w / targetW);
+        output.setScaleY((float) h / targetH);
+        record(output, current, targetW, targetH, directTint ? material.tint() : 0);
     }
 
     private RenderEffect blend(RenderEffect base, int color, BlendMode mode) {
@@ -220,7 +239,7 @@ final class OpticalStack {
     }
 
     private RenderNode pyramid(float pixels, float scale, int w, int h) {
-        if (kernel == null) kernel = Programs.create(resources, R.raw.prism_pyramid);
+        if (kernel == null) kernel = Programs.forEffect(resources, R.raw.prism_pyramid);
         int reach = (int) (pixels * scale + .00001f) * (int) (1 / scale);
         float sigma = reach / (float) Math.sqrt(3);
         float amount = Math.min(2, sigma * scale / 2.5f);
@@ -261,7 +280,7 @@ final class OpticalStack {
         if (used == steps.size()) steps.add(new RenderNode("Prism filter " + used));
         RenderNode to = steps.get(used++);
         to.setRenderEffect(filter);
-        if (detail == null) record(to, from, w, h);
+        if (detail == null) record(to, from, w, h, 0);
         else {
             to.setPosition(0, 0, w, h);
             Canvas canvas = to.beginRecording();
@@ -275,11 +294,12 @@ final class OpticalStack {
         return to;
     }
 
-    private void record(RenderNode to, RenderNode from, int w, int h) {
+    private void record(RenderNode to, RenderNode from, int w, int h, int tint) {
         to.setPosition(0, 0, w, h);
         Canvas canvas = to.beginRecording();
         canvas.scale((float) w / from.getWidth(), (float) h / from.getHeight());
         canvas.drawRenderNode(from);
+        if (tint != 0) canvas.drawColor(tint);
         to.endRecording();
     }
 }

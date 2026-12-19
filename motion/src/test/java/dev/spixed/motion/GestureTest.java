@@ -173,6 +173,87 @@ public class GestureTest {
         assertNull(prompt.getParent());
     }
 
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    public void shortPromptTracksImeFramesWithoutRelayoutAndReflowsWhenSpaceRunsOut() {
+        present(new View(activity), 60);
+        InputPrompt prompt = new InputPrompt(root, ComponentTheme.defaults(), "New", -1, -2, -3);
+        prompt.option("Favorite", false);
+        prompt.show();
+        layoutHost();
+        frames(70);
+        layoutHost();
+        int originalHeight = prompt.surface().getHeight();
+        float resting = prompt.surface().getY();
+        android.view.WindowInsetsAnimation animation = new android.view.WindowInsetsAnimation(
+                android.view.WindowInsets.Type.ime(), null, 250);
+        prompt.dispatchWindowInsetsAnimationPrepare(animation);
+        prompt.dispatchApplyWindowInsets(ime(240));
+        for (int inset : new int[]{0, 60, 160, 240}) {
+            prompt.dispatchWindowInsetsAnimationProgress(ime(inset), java.util.List.of(animation));
+            assertEquals(resting - inset, prompt.surface().getY(), .01);
+            assertFalse(prompt.isLayoutRequested());
+        }
+        prompt.dispatchWindowInsetsAnimationEnd(animation);
+        prompt.dispatchApplyWindowInsets(ime(560));
+        layoutHost();
+        assertTrue(prompt.surface().getHeight() < originalHeight);
+        prompt.dispatchApplyWindowInsets(ime(0));
+        layoutHost();
+        assertEquals(originalHeight, prompt.surface().getHeight());
+        assertTrue(prompt.input().hasFocus());
+    }
+
+    private android.view.WindowInsets ime(int bottom) {
+        return new android.view.WindowInsets.Builder().setInsets(android.view.WindowInsets.Type.ime(),
+                android.graphics.Insets.of(0, 0, 0, bottom)).build();
+    }
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    public void fittedFormMeasuresTheBodyOnceAndHonorsItsViewport() {
+        present(new View(activity), 60);
+        FormSheet form = new FormSheet(root, ComponentTheme.defaults(), "Form", -1, -2, -3);
+        AtomicInteger measures = new AtomicInteger();
+        View sample = new View(activity) {
+            @Override protected void onMeasure(int width, int height) {
+                measures.incrementAndGet();
+                super.onMeasure(width, height);
+            }
+        };
+        form.content().addView(sample, -1, 80);
+        form.fitContent(true);
+        form.show();
+        layoutHost();
+        int fitted = form.surface().getHeight();
+        assertEquals(1, measures.get());
+        assertTrue(fitted > 80 && fitted < 540);
+        frames(70);
+        android.view.WindowInsetsAnimation animation = new android.view.WindowInsetsAnimation(
+                android.view.WindowInsets.Type.ime(), null, 250);
+        form.dispatchWindowInsetsAnimationPrepare(animation);
+        form.dispatchApplyWindowInsets(ime(240));
+        layoutHost();
+        for (int inset : new int[]{0, 90, 240}) {
+            form.dispatchWindowInsetsAnimationProgress(ime(inset), java.util.List.of(animation));
+            assertEquals(720 - fitted - inset, form.surface().getY(), .01);
+            assertFalse(form.isLayoutRequested());
+        }
+        form.dispatchWindowInsetsAnimationEnd(animation);
+        form.dispatchApplyWindowInsets(ime(0));
+        form.fitContent(false);
+        layoutHost();
+        assertEquals(540, form.surface().getHeight());
+        form.fitContent(true);
+        layoutHost();
+        assertEquals(fitted, form.surface().getHeight());
+        form.content().addView(new View(activity), -1, 720);
+        layoutHost();
+        assertEquals(540, form.surface().getHeight());
+        form.dispatchApplyWindowInsets(ime(400));
+        layoutHost();
+        assertEquals(320, form.surface().getHeight());
+        assertTrue(((ScrollView) form.content().getParent()).canScrollVertically(1));
+    }
+
     @Test public void formsMaintainIndependentRadioGroupsAndCloseWithTheShade() {
         present(new View(activity), 44);
         frames(4);

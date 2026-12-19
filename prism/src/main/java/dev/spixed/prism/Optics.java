@@ -56,6 +56,11 @@ public record Optics(int tint, float blur, float shoulder, float bend, float dis
         return new Optics(tint, blur, 0, 0, .035f, 1.12f, .84f, .12f, 0, profile);
     }
 
+    // The parent panel already supplies the blur, color grading and exterior shadow.
+    Optics onFilteredPanel() {
+        return new Optics(tint, 0, shoulder, bend, dispersion, 1, shine, 0, 0, profile);
+    }
+
     @NonNull public static Optics frost(int tint, float radius) {
         return new Optics(tint, radius, 4, 0, 0, 1.06f, .54f, .1f, 0);
     }

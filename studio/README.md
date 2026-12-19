@@ -23,7 +23,7 @@
 | `StudioEditorPanel.java` / `StudioPreview.java` / `StudioPresets.java` | 玻璃编辑面板、交互预览、轮播设置与个人主题管理 |
 | `StudioUi.java` | 玻璃卡片、按钮、照片视口与通用布局工厂 |
 | `StudioPages.java` | 探索页、动效页（含原图渐变对比与菜单/表单衔接）与材质页构建 |
-| `StudioDockHelper.java` | 玻璃三档面板构建与 `PixelCopy` 1/4 分辨率快照捕获 |
+| `StudioDockHelper.java` | 构建三档面板，为三档面板、表单与输入浮层提供 `PixelCopy` 快照和超时回退 |
 | `Landscape.java` / `Symbol.java` | 动态湖景/网格/条纹背景与矢量图标绘制 |
 
 ## 相关文档
