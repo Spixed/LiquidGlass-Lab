@@ -91,4 +91,4 @@ button.material(glass.forRole(GlassStyle.Role.BUTTON, tuning));
 | `BottomFade` | 底部全宽渐隐层。`style(immersive, darkness)` 切换沉浸/通用渐隐曲线与夜间比例，`radius(dp)` 默认 3 dp（设为 0 时仅绘渐变色）。 |
 | `BarTone` | 每个悬浮栏单独持有一个实例。`sample(scene, rect)` 以软件绘制取样下方区域（默认 20 × 5 网格），仅在状态变化时返回 `true`。通过滞回阈值（默认 60 / 46 / 76）防闪烁，带双回调的构造函数可分别驱动渐变层（`surfaceFraction()`）与文字/栏体（`contentFraction()`）。页面暂停时调用 `finish()` 结束过渡。 |
 
-完整滚动底栏组合代码见 [实用组合示例](recipes.md#1-滚动页面上叠放自适应底栏与顶栏)。
+完整滚动底栏组合代码见 [实用组合示例](recipes.md#1-滚动页面上叠放自适应底栏与顶栏prism)。

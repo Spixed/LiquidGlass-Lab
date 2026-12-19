@@ -15,7 +15,7 @@
 ## 1. 配置动效主题（`MotionTheme`）
 
 - 全局 `scale` 先作用于所有非覆写角色的 $\omega$，随后单角色 `scale(role, fn)` 再微调，显式 `override(role, ...)` 具有最高优先级。
-- `MotionSpec(omega, zeta)` 要求 $\omega \in (0, 1000]$ rad/s、$\zeta \in (0, 1]$；`strength` 范围为 `[0, 2]`。
+- `MotionSpec(omega, zeta)` 要求 $\omega \in (0, 1000]$ rad/s、 $\zeta \in (0, 1]$；`strength` 范围为 `[0, 2]`。
 - 提高 $\omega$ 缩短响应时间，提高 $\zeta$ 减少过冲回摆。
 
 ```java
