@@ -5,6 +5,7 @@ import static android.view.ViewGroup.LayoutParams.WRAP_CONTENT;
 
 import android.animation.ValueAnimator;
 import android.graphics.Insets;
+import android.graphics.Typeface;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.view.Gravity;
@@ -22,6 +23,8 @@ import java.util.function.Consumer;
 import dev.spixed.atelier.Mark.Kind;
 import dev.spixed.labui.ResponsePlot;
 import dev.spixed.motion.ChoiceRail;
+import dev.spixed.motion.ComponentTheme;
+import dev.spixed.motion.ComponentTheme.Key;
 import dev.spixed.motion.Dock;
 import dev.spixed.motion.DropRail;
 import dev.spixed.motion.FormSheet;
@@ -217,6 +220,9 @@ final class MotionPreviewController {
 
     private View buildExample(String group) {
         View detail = lab.detailPreview(group);
+        if (group.equals("表单") && detail instanceof LinearLayout actions) {
+            actions.addView(ui.action("筛选", this::showFilter), 0, new LinearLayout.LayoutParams(0, ui.px(48), 1));
+        }
         if (detail != null) return detail;
         switch (group) {
             case "滑杆", "曲线" -> {
@@ -293,6 +299,30 @@ final class MotionPreviewController {
         playback.setStateDescription(null);
         playback.setCompoundDrawablesWithIntrinsicBounds(ui.mark(active ? Kind.PAUSE : Kind.PLAY, 15, ui.accent),
                 null, null, null);
+    }
+
+    private void showFilter() {
+        ComponentTheme compact = lab.theme().toBuilder()
+                .set(Key.FORM_PADDING, 18).set(Key.OPTION_HEIGHT, 48)
+                .set(Key.OPTION_CORNER, 18).set(Key.OPTION_ICON_GAP, 16).build();
+        FormSheet filter = new FormSheet(root, compact, "筛选", AtelierUi.formBackground(ui.face), ui.text, ui.accent);
+        filter.optionCards(true);
+        filterPair(filter, "内容来源", OptionRow.Kind.RADIO, "所有内容", Kind.ALL, "部分内容", Kind.ALBUM);
+        filterPair(filter, "文件类型", OptionRow.Kind.CHECK, "图片", Kind.PHOTO, "视频", Kind.VIDEO);
+        filter.show();
+    }
+
+    private void filterPair(FormSheet sheet, String group, OptionRow.Kind kind,
+                            String first, Kind firstIcon, String second, Kind secondIcon) {
+        OptionRow[] rows = new OptionRow[2];
+        boolean both = kind == OptionRow.Kind.CHECK;
+        sheet.group(group, "恢复默认", () -> {
+            rows[0].setChecked(true);
+            rows[1].setChecked(both);
+        });
+        rows[0] = sheet.option(first, kind, true, () -> {}).icon(ui.mark(firstIcon, 20, ui.text));
+        rows[1] = sheet.option(second, kind, both, () -> {}).icon(ui.mark(secondIcon, 20, ui.text));
+        for (OptionRow row : rows) row.setTypeface(Typeface.create(Typeface.DEFAULT, 500, false));
     }
 
     private void playbackSettings() {

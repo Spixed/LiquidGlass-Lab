@@ -39,6 +39,10 @@ final class AtelierUi {
         accent = Ink.legible(dark ? ink.bright() : ink.mid(), dark ? face : canvas);
     }
 
+    static int formBackground(int face) {
+        return android.graphics.Color.luminance(face) < .18f ? 0xff171e27 : 0xffedeff3;
+    }
+
     int[] navigationDefaults(int colorIndex, boolean dark, AtelierLab lab) {
         int family = colorIndex == Ink.CUSTOM
                 ? lab.color("nav.family", host.getPreferences(Activity.MODE_PRIVATE).getInt("lastPalette", Ink.BAY))

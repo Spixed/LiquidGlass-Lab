@@ -1,6 +1,6 @@
 # Motion（`dev.spixed.motion`）
 
-Motion 是面向 Android Views 的实色动效组件库（最低支持 **Android 12 / API 31**，运行时仅依赖 Android 平台）。提供可拖动按钮、分段与侧栏导航、弹性滑杆、液滴选择器、三档停靠面板、锚点菜单、分组表单、输入框、卡片堆叠与短提示。
+Motion 是面向 Android Views 的实色动效组件库（最低支持 **Android 12 / API 31**，运行时仅依赖 Android 平台）。提供可拖动按钮、分段与侧栏导航、弹性滑杆、液滴选择器、三档停靠面板、锚点菜单、分组表单、卡片选项行、输入框、分段控制码、卡片堆叠与短提示。
 
 > 本页为 `:motion` 模块快速入口；「律动 Lab」示例应用说明已移至 [atelier/README.md](../atelier/README.md) 与 [Lab 示例操作指南](../docs/demo-guide.md)。
 
@@ -90,7 +90,7 @@ fun playbackControls(context: Context): LinearLayout {
 - `ComponentTheme` / `MotionTheme` 用法与约束：[主题与调参指南](../docs/theming.md)
 - 默认值、范围与弹簧数学推导（唯一参数规范）：[DESIGN.md](../DESIGN.md#92-组件默认规格componentthemekey)
 - 律动 Lab 示例应用与预设功能：[atelier/README.md](../atelier/README.md) · [docs/demo-guide.md](../docs/demo-guide.md)
-- 共享无障碍文案资源（`liquidglass_form_back`、`liquidglass_field_clear`）：[src/shared/res/](src/shared/res/)
+- 返回、清空、验证码提示、输入进度和缺位错误的中英文资源见 [src/shared/res/](src/shared/res/)
 
 ## 许可证与测试依赖
 

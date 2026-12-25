@@ -813,8 +813,11 @@ public class ProgramTest {
         assertTrue("Expected SOURCE_MANIFEST at " + manifest.getAbsolutePath(), manifest.isFile());
         java.util.List<String> entries = java.nio.file.Files.readAllLines(manifest.toPath())
                 .stream().filter(line -> !line.isBlank() && !line.startsWith("#")).toList();
-        assertEquals(21, entries.size());
+        assertEquals(24, entries.size());
+        assertTrue(entries.stream().anyMatch(line -> line.endsWith(" ButtonLift.java")));
+        assertTrue(entries.stream().anyMatch(line -> line.endsWith(" CollapsiblePane.java")));
         assertTrue(entries.stream().anyMatch(line -> line.endsWith(" InputPrompt.java")));
+        assertTrue(entries.stream().anyMatch(line -> line.endsWith(" CodeField.java")));
         for (String entry : entries) {
             String[] parts = entry.split("\\s+");
             assertEquals(2, parts.length);

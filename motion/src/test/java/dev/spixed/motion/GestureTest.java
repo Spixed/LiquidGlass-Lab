@@ -6,10 +6,18 @@ import static dev.spixed.motion.MotionTheme.Role.*;
 import static org.robolectric.Shadows.shadowOf;
 
 import android.app.Activity;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.os.Bundle;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputConnection;
 import android.widget.FrameLayout;
 import android.widget.ScrollView;
 
@@ -24,6 +32,8 @@ import org.robolectric.shadows.ShadowChoreographer;
 import org.robolectric.shadows.ShadowSystemClock;
 
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
 @RunWith(RobolectricTestRunner.class)
@@ -553,6 +563,152 @@ public class GestureTest {
         assertEquals(0, lens.getTranslationY(), .01);
     }
 
+    @Test public void buttonLiftTracksOverlappingReturnsAcrossRowsAndRestoresOriginalZ() {
+        FrameLayout first = new FrameLayout(activity), second = new FrameLayout(activity);
+        root.addView(first, 360, 64);
+        root.addView(second, 360, 64);
+        second.setTranslationY(64);
+        first.setTranslationZ(2);
+        first.setClipToPadding(false);
+        second.setElevation(9);
+        LensButton a = new LensButton(activity), b = new LensButton(activity), c = new LensButton(activity);
+        first.addView(a, 150, 64);
+        first.addView(b, 150, 64);
+        second.addView(c, 150, 64);
+        a.setTranslationZ(-1);
+        b.setElevation(12);
+        a.dragWithin(100, 100);
+        a.setMotionTheme(MotionTheme.builder().override(DIRECT, 7, 1).build());
+        layoutHost();
+        frames(4);
+        send(a, MotionEvent.ACTION_DOWN, 60, 30);
+        send(a, MotionEvent.ACTION_MOVE, 90, 99);
+        assertTrue(a.getZ() > b.getZ());
+        assertTrue(first.getZ() > second.getZ());
+        assertFalse(first.getClipChildren());
+        assertSame(a, first.getChildAt(0));
+        assertSame(first, root.getChildAt(0));
+        assertFalse(first.isLayoutRequested());
+        send(a, MotionEvent.ACTION_UP, 90, 99);
+        send(b, MotionEvent.ACTION_DOWN, 24, 20);
+        assertTrue(b.getZ() > a.getZ());
+        send(b, MotionEvent.ACTION_CANCEL, 24, 20);
+        send(c, MotionEvent.ACTION_DOWN, 24, 20);
+        assertTrue(second.getZ() > first.getZ());
+        frames(60);
+        assertTrue("Returning at y=" + a.getTranslationY() + ", z=" + a.getZ(), a.getTranslationY() > 0);
+        assertTrue(a.getZ() > b.getZ());
+        assertTrue(first.getTranslationZ() > 2);
+        send(a, MotionEvent.ACTION_DOWN, 24, 20);
+        assertTrue(first.getZ() > second.getZ());
+        send(a, MotionEvent.ACTION_CANCEL, 24, 20);
+        second.removeView(c);
+        assertEquals(0, second.getTranslationZ(), 0);
+        assertEquals(0, c.getTranslationZ(), 0);
+        frames(150);
+        assertEquals(-1, a.getTranslationZ(), 0);
+        assertEquals(0, b.getTranslationZ(), 0);
+        assertEquals(2, first.getTranslationZ(), 0);
+        assertTrue(first.getClipChildren());
+        assertFalse(first.getClipToPadding());
+        assertTrue(root.getClipChildren());
+    }
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    public void disablingCancelsDragAndClickAndRestoresNestedLabelState() {
+        LensButton button = new LensButton(activity);
+        FrameLayout content = new FrameLayout(activity);
+        android.widget.TextView label = new android.widget.TextView(activity);
+        label.setTextColor(0xff102030);
+        android.content.res.ColorStateList original = label.getTextColors();
+        content.addView(label, 100, 40);
+        button.addView(content, -1, -1);
+        button.disabledColors(0x10112233, 0xffaaaaaa, 0xffccdde0);
+        AtomicInteger clicks = new AtomicInteger();
+        button.setOnClickListener(v -> clicks.incrementAndGet());
+        label.setOnClickListener(v -> clicks.incrementAndGet());
+        present(button, 60);
+        send(button, 0, 20, 20);
+        send(button, 2, 80, 20);
+        frames(6);
+        assertTrue(button.getScaleX() > 1);
+        button.setEnabled(false);
+        assertFalse(button.isPressed());
+        assertFalse(button.createAccessibilityNodeInfo().isEnabled());
+        assertFalse(button.performClick());
+        assertFalse(button.callOnClick());
+        assertEquals(1, button.getAlpha(), 0);
+        assertEquals(0xffaaaaaa, label.getCurrentTextColor());
+        assertEquals(0xff112233, pixels(button).getPixel(180, 30));
+        assertEquals(0xffccdde0, pixels(button).getPixel(180, 0));
+        button.animateDrag(1, 1, 400);
+        for (int action : new int[]{1, 0, 1}) {
+            MotionEvent event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, 20, 20, 0);
+            button.dispatchTouchEvent(event);
+            event.recycle();
+        }
+        frames(8);
+        assertEquals(1, button.getScaleX(), 0);
+        assertEquals(0, button.getTranslationX(), 0);
+        assertEquals(0, button.getTranslationZ(), 0);
+        assertEquals(0, clicks.get());
+        button.setEnabled(true);
+        assertSame(original, label.getTextColors());
+        assertTrue(button.performClick());
+        assertEquals(1, clicks.get());
+    }
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    public void sectionClipsStableContentAndReversesFromTheCurrentSpringState() {
+        CollapsiblePane pane = new CollapsiblePane(activity);
+        View trigger = new View(activity), arrow = new View(activity);
+        View content = new View(activity);
+        content.setBackgroundColor(0xff226688);
+        pane.addView(content, -1, 180);
+        pane.bind(trigger, arrow);
+        pane.setMotionTheme(MotionTheme.builder().override(EXPAND, 8, 1).override(COLLAPSE, 30, 1).build());
+        present(pane, -2);
+        frames(4);
+        assertEquals(0, pane.getHeight());
+        assertEquals(180, content.getHeight());
+        trigger.performClick();
+        frames(9);
+        layoutHost();
+        int partial = pane.getHeight();
+        assertTrue("Height=" + partial + ", arrow=" + arrow.getRotation(), partial > 0 && partial < 90);
+        assertEquals(partial, arrow.getRotation(), 1);
+        assertEquals(180, content.getHeight());
+        assertEquals(1, content.getAlpha(), 0);
+        Bitmap image = Bitmap.createBitmap(360, 180, Bitmap.Config.ARGB_8888);
+        pane.draw(new Canvas(image));
+        assertEquals(0xff226688, image.getPixel(20, partial - 1));
+        assertEquals(0, image.getPixel(20, partial));
+        Spring spring = org.robolectric.util.ReflectionHelpers.getField(pane, "height");
+        float speed = spring.velocity();
+        assertTrue(speed > 0);
+        trigger.performClick();
+        assertEquals(speed, spring.velocity(), 0);
+        assertEquals(partial, pane.getHeight());
+        frames(5);
+        layoutHost();
+        assertTrue(pane.getHeight() < partial);
+        assertTrue(spring.velocity() < 0);
+        pane.toggle();
+        frames(100);
+        layoutHost();
+        assertTrue(pane.isExpanded());
+        assertEquals(180, pane.getHeight());
+        assertEquals(180, arrow.getRotation(), 0);
+        pane.addView(new View(activity), -1, 40);
+        layoutHost();
+        assertEquals(220, pane.getHeight());
+        pane.setExpanded(false, false);
+        layoutHost();
+        assertEquals(0, pane.getHeight());
+        assertEquals(0, arrow.getRotation(), 0);
+        assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS, pane.getImportantForAccessibility());
+    }
+
     @Test public void movingDropCanBeRetargeted() {
         DropRail drops = new DropRail(activity, 5);
         present(drops, 60);
@@ -887,6 +1043,343 @@ public class GestureTest {
         android.view.ViewGroup group = (android.view.ViewGroup) form.content().getChildAt(0);
         assertEquals(6, group.getChildAt(0).getPaddingTop());
         assertEquals(18, ((android.widget.TextView) group.getChildAt(1)).getTextSize(), .01);
+    }
+
+    @Test public void codeUsesOneEditorForPasteDeletionAndImeCompletion() {
+        CodeField field = new CodeField(activity);
+        List<String> completed = new ArrayList<>();
+        field.onComplete(completed::add);
+        field.setImeOptions(EditorInfo.IME_ACTION_GO);
+        present(field, -2);
+        send(field, MotionEvent.ACTION_DOWN, 180, 25);
+        send(field, MotionEvent.ACTION_UP, 180, 25);
+        assertTrue(field.isFocused());
+        EditorInfo editor = new EditorInfo();
+        InputConnection keyboard = field.onCreateInputConnection(editor);
+        assertEquals(android.text.InputType.TYPE_CLASS_NUMBER, editor.inputType & android.text.InputType.TYPE_MASK_CLASS);
+        assertEquals(EditorInfo.IME_ACTION_GO, editor.imeOptions & EditorInfo.IME_MASK_ACTION);
+        keyboard.commitText("78", 1);
+        keyboard.performEditorAction(EditorInfo.IME_ACTION_GO);
+        assertNotNull(field.getError());
+        assertTrue(completed.isEmpty());
+        activity.getSystemService(ClipboardManager.class).setPrimaryClip(
+                ClipData.newPlainText("code", "验证码 ０1 2–x34 5!6"));
+        assertTrue(field.onTextContextMenuItem(android.R.id.paste));
+        assertEquals("012345", field.code());
+        assertEquals(6, field.getSelectionEnd());
+        assertNull(field.getError());
+        keyboard.performEditorAction(EditorInfo.IME_ACTION_GO);
+        field.onEditorAction(EditorInfo.IME_ACTION_DONE);
+        field.setCode("012 345");
+        assertEquals(List.of("012345"), completed);
+        keyboard = field.onCreateInputConnection(new EditorInfo());
+        keyboard.deleteSurroundingText(1, 0);
+        assertEquals("01234", field.code());
+        keyboard.commitText("5", 1);
+        field.setCode("333-444");
+        assertEquals(List.of("012345", "012345", "333444"), completed);
+        field.clear();
+        assertEquals("", field.code());
+        assertEquals(0, field.getSelectionEnd());
+        field.setCode("12");
+        keyboard = field.onCreateInputConnection(new EditorInfo());
+        keyboard.commitText("0 1 #2-3 4 5", 1);
+        assertEquals("012345", field.code());
+        assertEquals(4, completed.size());
+        field.setEnabled(false);
+        assertFalse(keyboard.commitText("111111", 1));
+        assertEquals("012345", field.code());
+    }
+
+    @Test @Config(sdk = 33)
+    public void codeAcceptsImePasteWithAttributesAndKeepsCallbackErrorsUntilEdited() {
+        CodeField field = new CodeField(activity);
+        present(field, -2);
+        field.requestFocus();
+        field.onComplete(value -> field.setError("Try again"));
+        InputConnection keyboard = field.onCreateInputConnection(new EditorInfo());
+        keyboard.commitText("99", 1);
+        keyboard.commitText("123 456", 1, null);
+        assertEquals("123456", field.code());
+        assertEquals("Try again", field.getError().toString());
+        keyboard.deleteSurroundingText(1, 0);
+        assertNull(field.getError());
+    }
+
+    @Test public void codeRestorationAndCallerFiltersPreserveCapacityAndCompletion() {
+        CodeField first = new CodeField(activity);
+        first.setFilters(new android.text.InputFilter[0]);
+        first.setCode("a01-2345678");
+        assertEquals("012345", first.code());
+        CodeField restored = new CodeField(activity);
+        List<String> completed = new ArrayList<>();
+        restored.onComplete(completed::add);
+        restored.onRestoreInstanceState(first.onSaveInstanceState());
+        assertEquals("012345", restored.code());
+        restored.onEditorAction(EditorInfo.IME_ACTION_DONE);
+        assertTrue(completed.isEmpty());
+        restored.clear();
+        restored.setCode("012345");
+        assertEquals(List.of("012345"), completed);
+    }
+
+    @Test public void codeFiltersAccessibilityEditsAndExposesProgressErrorsAndDisabledState() {
+        assertThrows(IllegalArgumentException.class, () -> new CodeField(activity, 0));
+        assertThrows(IllegalArgumentException.class, () -> new CodeField(activity, 4, 2, 2));
+        assertThrows(IllegalArgumentException.class, () -> new CodeField(activity, 4, 4));
+        CodeField field = new CodeField(activity, 4, 2);
+        present(field, -2);
+        frames(4);
+        field.setNumeric(false);
+        Bundle args = new Bundle();
+        args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "a-3 B!4_5");
+        assertTrue(field.performAccessibilityAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args));
+        assertEquals("a3B4", field.code());
+        field.setNumeric(true);
+        assertEquals("34", field.code());
+        field.setError("Invalid");
+        AccessibilityNodeInfo info = field.createAccessibilityNodeInfo();
+        assertTrue("focusable", info.isFocusable());
+        assertTrue("editable", info.isEditable());
+        assertTrue("invalid", info.isContentInvalid());
+        assertEquals("Invalid", info.getError().toString());
+        assertEquals(4, info.getMaxTextLength());
+        assertEquals("34", info.getText().toString());
+        assertEquals(activity.getString(R.string.liquidglass_code_progress, 2, 4), info.getStateDescription());
+        field.setEnabled(false);
+        assertFalse(field.createAccessibilityNodeInfo().isEnabled());
+        assertFalse(field.performAccessibilityAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args));
+        assertEquals("34", field.code());
+        field.setEnabled(true);
+        field.setCode("35");
+        assertNull(field.getError());
+    }
+
+    private Bitmap pixels(View view) {
+        Bitmap image = Bitmap.createBitmap(view.getWidth(), view.getHeight(), Bitmap.Config.ARGB_8888);
+        view.draw(new Canvas(image));
+        return image;
+    }
+
+    private int glyphInk(Bitmap image) {
+        int result = 0;
+        for (int y = 8; y < 44; y++) {
+            for (int x = 12; x < 46; x++) result += 255 - (image.getPixel(x, y) & 255);
+        }
+        return result;
+    }
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    public void codeDrawsGroupedSquaresAndSpringsAcrossFocusEditErrorAndDeletion() {
+        CodeField field = new CodeField(activity);
+        int surface = 0xffffffff, outline = 0xffaaaaaa, accent = 0xff307080, error = 0xffbb2255;
+        field.palette(surface, outline, accent, error, 0xff000000);
+        field.applyTheme(ComponentTheme.builder().set(FIELD_STROKE, 3).build());
+        present(field, -2);
+        assertEquals(52, field.getHeight());
+        assertTrue(field.requestFocus());
+        frames(60);
+        Bitmap empty = pixels(field);
+        assertEquals(accent, empty.getPixel(29, 2));
+        assertEquals(outline, empty.getPixel(87, 0));
+        assertEquals(surface, empty.getPixel(87, 2));
+        assertEquals(0, empty.getPixel(58, 26));
+        assertEquals(surface, empty.getPixel(50, 26));
+        assertEquals(0, empty.getPixel(174, 26));
+        assertEquals(0, empty.getPixel(186, 26));
+        field.setCode("8");
+        frames(3);
+        int entering = glyphInk(pixels(field));
+        frames(60);
+        Bitmap filled = pixels(field);
+        int full = glyphInk(filled);
+        assertTrue(entering > 0 && entering < full);
+        assertEquals(outline, filled.getPixel(29, 0));
+        assertEquals(accent, filled.getPixel(87, 2));
+        field.setError("Invalid");
+        frames(60);
+        Bitmap invalid = pixels(field);
+        for (int x : new int[]{29, 87, 146, 214, 273, 331}) assertEquals(error, invalid.getPixel(x, 2));
+        field.setEnabled(false);
+        assertTrue(glyphInk(pixels(field)) < full);
+        field.setEnabled(true);
+        assertTrue(field.requestFocus());
+        field.getText().delete(0, 1);
+        assertNull(field.getError());
+        frames(3);
+        int leaving = glyphInk(pixels(field));
+        assertTrue(leaving > 0 && leaving < full);
+        frames(60);
+        assertEquals(0, glyphInk(pixels(field)));
+        assertEquals(accent, pixels(field).getPixel(29, 2));
+    }
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    public void inlineCodeErrorWrapsFadesAndClearsWithoutPopulatingTheNativeEditorError() {
+        CodeField field = new CodeField(activity);
+        present(field, -2);
+        field.requestFocus();
+        frames(4);
+        int normal = field.getHeight();
+        field.setError("Invalid", new android.graphics.drawable.ColorDrawable(0xff000000));
+        Object editor = org.robolectric.util.ReflectionHelpers.getField(field, "mEditor");
+        assertNull(org.robolectric.util.ReflectionHelpers.getField(editor, "mError"));
+        assertNull(org.robolectric.util.ReflectionHelpers.getField(editor, "mErrorPopup"));
+        frames(4);
+        layoutHost();
+        int partial = field.getHeight();
+        assertTrue(partial > normal);
+        frames(50);
+        layoutHost();
+        int open = field.getHeight();
+        assertTrue("Heights: " + normal + ", " + partial + ", " + open, open > partial);
+        Bitmap image = pixels(field);
+        boolean messageVisible = false;
+        for (int y = normal; y < open; y++) {
+            for (int x = 0; x < image.getWidth(); x++) messageVisible |= image.getPixel(x, y) != 0;
+        }
+        assertTrue(messageVisible);
+        field.setError("A long error message for a verification code that wraps over several lines of text.");
+        layoutHost();
+        assertTrue(field.getHeight() > open);
+        field.clearError();
+        assertNull(field.getError());
+        assertFalse(field.createAccessibilityNodeInfo().isContentInvalid());
+        frames(4);
+        layoutHost();
+        assertTrue(field.getHeight() > normal);
+        field.setError("Try again");
+        frames(50);
+        field.setCode("1");
+        assertNull(field.getError());
+        frames(50);
+        layoutHost();
+        assertEquals(normal, field.getHeight());
+    }
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    public void codeFitsNarrowRowsAndResolvesExplicitNightPalette() {
+        android.content.res.Configuration config = new android.content.res.Configuration(activity.getResources().getConfiguration());
+        config.uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES;
+        CodeField field = new CodeField(activity.createConfigurationContext(config), 8, 2, 5);
+        field.palette(new CodeField.Palette(-1, -2, -3, -4, -5),
+                new CodeField.Palette(0xff121314, -2, -3, -4, 0xffeaeaea));
+        field.applyTheme(ComponentTheme.builder().set(FIELD_HEIGHT, 68).build());
+        root.addView(field, 200, -2);
+        layoutHost();
+        assertEquals(68, field.getHeight());
+        assertEquals(0xffeaeaea, field.getCurrentTextColor());
+        Bitmap image = pixels(field);
+        int count = 0;
+        boolean inside = false;
+        for (int x = 0; x < image.getWidth(); x++) {
+            boolean filled = image.getPixel(x, 34) == 0xff121314;
+            if (filled && !inside) count++;
+            inside = filled;
+        }
+        assertEquals(8, count);
+    }
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    public void cardFillsAnimateWithTheIndicatorAndCanReturnToPlainRows() {
+        OptionRow row = new OptionRow(activity, "Bay", OptionRow.Kind.RADIO);
+        present(row, -2);
+        frames(4);
+        assertFalse(row.isCard());
+        assertEquals(0, pixels(row).getPixel(180, 26));
+        int normal = 0xffedf2f5, selected = 0xffc1dbe2, pressed = 0xffa0bdcc;
+        row.card(normal, selected, pressed, 16);
+        row.applyTheme(ComponentTheme.builder().set(OPTION_CORNER, 0).build());
+        row.palette(0xff1c2d3b, 0xff376d88);
+        assertEquals(0, pixels(row).getPixel(1, 1));
+        assertEquals(normal, pixels(row).getPixel(180, 26));
+        row.performClick();
+        frames(4);
+        int mid = pixels(row).getPixel(180, 26);
+        assertNotEquals(normal, mid);
+        assertNotEquals(selected, mid);
+        frames(70);
+        assertEquals(selected, pixels(row).getPixel(180, 26));
+        row.setPressed(true);
+        frames(70);
+        assertEquals(pressed, pixels(row).getPixel(180, 26));
+        row.setPressed(false);
+        frames(70);
+        assertEquals(selected, pixels(row).getPixel(180, 26));
+        row.card(true);
+        int day = pixels(row).getPixel(1, 1);
+        row.palette(0xffeef4f8, 0xff82b7c4);
+        int night = pixels(row).getPixel(1, 1);
+        assertTrue(android.graphics.Color.luminance(day) > android.graphics.Color.luminance(night));
+        row.card(false);
+        assertTrue(row.isChecked());
+        assertEquals(0, pixels(row).getPixel(180, 26));
+        assertThrows(IllegalArgumentException.class, () -> row.card(0, 0, 0, Float.NaN));
+    }
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    public void formJoinsCardEdgesAndInsetsDividersWithinEachRadioGroup() {
+        FormSheet form = new FormSheet(root, ComponentTheme.defaults(), "Form", -1, -2, -3);
+        form.optionCards(true);
+        OptionRow first = form.option("A", OptionRow.Kind.RADIO, true, () -> {});
+        OptionRow next = form.option("B", OptionRow.Kind.RADIO, false, () -> {});
+        next.icon(new android.graphics.drawable.ColorDrawable(0xff333333));
+        OptionRow last = form.option("C", OptionRow.Kind.RADIO, false, () -> {});
+        form.group("Other");
+        OptionRow other = form.option("D", OptionRow.Kind.RADIO, true, () -> {});
+        form.optionCards(false);
+        OptionRow plain = form.option("E", OptionRow.Kind.CHECK, false, () -> {});
+        form.show();
+        layoutHost();
+        frames(70);
+        assertTrue(first.isCard() && next.isCard() && other.isCard());
+        assertFalse(plain.isCard());
+        assertEquals(first.getBottom(), next.getTop());
+        assertEquals(next.getBottom(), last.getTop());
+        assertTrue(other.getTop() > last.getBottom());
+        assertEquals(0, pixels(first).getPixel(1, 1));
+        assertEquals(255, pixels(first).getPixel(1, first.getHeight() - 1) >>> 24);
+        Bitmap middle = pixels(next);
+        int fill = middle.getPixel(1, 1);
+        assertEquals(255, fill >>> 24);
+        assertEquals(fill, middle.getPixel(1, next.getHeight() - 1));
+        assertEquals(fill, middle.getPixel(next.getCompoundPaddingStart() - 1, 0));
+        assertNotEquals(fill, middle.getPixel(next.getCompoundPaddingStart(), 0));
+        assertEquals(fill, middle.getPixel(next.getWidth() - 1, 0));
+        assertEquals(0, pixels(last).getPixel(1, last.getHeight() - 1));
+        assertEquals(0, pixels(other).getPixel(1, 1));
+        assertEquals(0, pixels(other).getPixel(1, other.getHeight() - 1));
+        next.performClick();
+        assertTrue(next.isChecked() && other.isChecked());
+        assertFalse(first.isChecked());
+        first.setVisibility(View.GONE);
+        form.content().removeView(last);
+        layoutHost();
+        assertEquals(0, pixels(next).getPixel(1, 1));
+        assertEquals(0, pixels(next).getPixel(1, next.getHeight() - 1));
+    }
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    public void standaloneGroupMirrorsDividerInsetsAndSplitsAtPlainRows() {
+        // The library manifest has no Application. Opt the test host into RTL like both demo apps.
+        activity.getApplicationInfo().flags |= android.content.pm.ApplicationInfo.FLAG_SUPPORTS_RTL;
+        OptionRow.Group group = new OptionRow.Group(activity);
+        group.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        OptionRow first = new OptionRow(activity, "First", OptionRow.Kind.CHECK).card(true);
+        OptionRow last = new OptionRow(activity, "Last", OptionRow.Kind.CHECK).card(true);
+        last.icon(new android.graphics.drawable.ColorDrawable(0xff333333));
+        group.addView(first, -1, -2);
+        group.addView(last, -1, -2);
+        present(group, -2);
+        assertEquals(View.LAYOUT_DIRECTION_RTL, last.getLayoutDirection());
+        Bitmap joined = pixels(last);
+        int fill = joined.getPixel(2, 1);
+        assertEquals(255, fill >>> 24);
+        assertNotEquals(fill, joined.getPixel(24, 0));
+        assertEquals(fill, joined.getPixel(last.getWidth() - 24, 0));
+        first.card(false);
+        layoutHost();
+        assertEquals(0, pixels(last).getPixel(1, 1));
     }
 
     @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)

@@ -21,6 +21,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import dev.spixed.motion.ChoiceRail;
+import dev.spixed.motion.CodeField;
 import dev.spixed.motion.Dock;
 import dev.spixed.motion.Level;
 import dev.spixed.motion.DropRail;
@@ -782,6 +783,78 @@ public class AtelierTest {
         advance(90);
         assertNull(prompt.getParent());
         assertEquals("★ 湖畔", open.getText().toString());
+    }
+
+    @Test @Config(qualifiers = "w360dp" + "-h800dp-mdpi")
+    public void bayFormShowsRadioCardsAndAnEditableControlCode() {
+        checkSampleForm(false);
+    }
+
+    @Test @Config(qualifiers = "w360dp" + "-h800dp-mdpi")
+    public void darkBayFormInPortrait() {
+        described("切换深色").performClick();
+        advance(6);
+        checkSampleForm(true);
+    }
+
+    @Test @Config(qualifiers = "w800dp" + "-h360dp-land-mdpi")
+    public void darkBayFormKeepsCardContrastAndCodeEntryInLandscape() {
+        described("切换深色").performClick();
+        advance(6);
+        checkSampleForm(true);
+    }
+
+    private void checkSampleForm(boolean dark) {
+        dynamics();
+        label("自定义").performClick();
+        label("表单").performClick();
+        label("筛选").performClick();
+        advance(70);
+        OptionRow all = (OptionRow) label("所有内容");
+        OptionRow some = (OptionRow) label("部分内容");
+        OptionRow photos = (OptionRow) label("图片");
+        OptionRow videos = (OptionRow) label("视频");
+        assertTrue(all.isCard() && some.isCard() && photos.isCard() && videos.isCard());
+        assertEquals(all.getBottom(), some.getTop());
+        assertEquals(photos.getBottom(), videos.getTop());
+        assertTrue(photos.getTop() > some.getBottom());
+        int selected = pixel(all), normal = pixel(some);
+        assertNotEquals(selected, normal);
+        assertTrue(Ink.contrast(selected, all.getCurrentTextColor()) >= 4.5f);
+        assertTrue(Ink.contrast(normal, some.getCurrentTextColor()) >= 4.5f);
+        assertEquals(dark, android.graphics.Color.luminance(normal) < .18f);
+        some.setPressed(true);
+        advance(60);
+        assertTrue(Ink.contrast(pixel(some), some.getCurrentTextColor()) >= 4.5f);
+        some.setPressed(false);
+        some.performClick();
+        advance(70);
+        assertEquals(normal, pixel(all));
+        assertEquals(selected, pixel(some));
+        photos.performClick();
+        assertFalse(photos.isChecked());
+        ((ViewGroup) label("内容来源").getParent()).getChildAt(1).performClick();
+        assertTrue(all.isChecked() && !some.isChecked() && !photos.isChecked());
+        ((ViewGroup) label("文件类型").getParent()).getChildAt(1).performClick();
+        assertTrue(photos.isChecked() && videos.isChecked());
+        form().dismiss();
+        advance(80);
+        label("打开表单").performClick();
+        advance(70);
+        assertTrue(((OptionRow) label("按名称")).isCard());
+        assertFalse(((OptionRow) label("显示说明")).isCard());
+        CodeField code = (CodeField) find(form(), v -> v instanceof CodeField);
+        assertNotNull(code);
+        assertTrue(code.requestFocus());
+        code.setCode("123 45");
+        advance(70);
+        assertTrue(code.isFocused());
+        code.setCode("123 450");
+        assertNotNull(code.getError());
+        code.setCode("123 456");
+        assertNull(code.getError());
+        label("清空").performClick();
+        assertEquals("", code.code());
     }
 
     @Test public void previewMenuAndPlaybackSettingsUseLocalOverlays() {

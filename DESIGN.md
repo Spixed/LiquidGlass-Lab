@@ -47,7 +47,7 @@
 
 ### 1.4 Prism 与 Motion 架构边界
 
-`prism`（API 33+，`dev.spixed.prism`）与 `motion`（API 31+，`dev.spixed.motion`）共享同一套 21 个交互控制器与主题模型（构建期由 `prism/build.gradle` 显式生成并附带 `@Generated` 头注释与 SHA-256 `SOURCE_MANIFEST` 校验），但各自独立实现渲染层：
+`prism`（API 33+，`dev.spixed.prism`）与 `motion`（API 31+，`dev.spixed.motion`）共享同一套 24 个交互控制器与主题模型（构建期由 `prism/build.gradle` 显式生成并附带 `@Generated` 头注释与 SHA-256 `SOURCE_MANIFEST` 校验），但各自独立实现渲染层：
 
 - **独立渲染底座**：`Pane`（光学采样/折射 vs 实色 Canvas 与底边抬升）、`RailBase`（抬起折射透镜 + 滚动流光 vs 实色胶囊）、`DropPainter`（AGSL 融合 vs Canvas 路径与渐变）。
 - **专属主题边界**：`ComponentTheme.Section.FADE`、`TONE` 以及 `Color.GLOW` / `TOP_*` / `BOTTOM_*` 仅作用于 Prism，公开方法 `isPrismOnly()` 标识归属；`Key.EDGE_WIDTH` 与 `Key.EDGE_LIFT` 仅作用于 Motion，公开方法 `isMotionOnly()` 标识归属。
@@ -636,6 +636,9 @@ c+(0.5-c)S((u-0.3)/0.2), & 0.3\le u\le0.5.
 - 令 $p,t$ 为钳制在 $[0,1]$ 的 `PRESS` 与 `SELECT` 进度。高亮背景用强调色，alpha 为 $`\mathrm{round}(34p+25t\,\mathbf{1}_{\mathrm{ACTION}}+22\,\mathbf{1}_{\mathrm{focus}})`$，最强叠加为 81/255。指示器按 $1+0.08p$ 缩放。静置轨道取文字色、alpha 80，选中填充取强调色、alpha 为 $`\mathrm{round}(255t)`$。独立行默认强调色 `FF3069C7`，菜单和表单用构造参数传入，`palette` 控制前景与强调色。
 - 单选与复选外环半径 10 dp、线宽 1.5 dp，填充半径 $11t$ dp 可覆盖外环。单选中心半径 $5t$ dp，复选勾线宽 2 dp，依次经过 $(-5,0),(-1,4),(5,-4)$ 乘 $t$ 的坐标。开关半长 21 dp、半高和圆角 12 dp，圆钮半径 9 dp，中心横坐标 $9(2t-1)$ dp，RTL 反号。满按时仍应留在预留尾距内。强调色亮度高于 0.45 时用黑色标记，其他情况用白色，检查两端与中间态的可辨识度。
 
+- `card(true)` 开启实色卡片。先按 `SELECT` 进度从常规底色混合到选中底色，再按 `PRESS` 进度混合到按压底色。圆角默认取 `OPTION_CORNER`，键盘聚焦时增加 2 dp 内描边。卡片内的指示器按强调色相对亮度 0.179 切换黑白标记。
+- `FormSheet` 的正文使用 `OptionRow.Group`。上下紧贴且等宽对齐的卡片行只在整组外沿绘制圆角，内部以 0.5 dp 细线分隔，线宽至少 1 px。线条从下行文字起点延伸到末端内边距，随 RTL 镜像。每行保留独立触控、焦点与读屏节点。律动 Lab 的「筛选」示例使用 18 dp 表单侧距和圆角、48 dp 行高、16 dp 图文间隔。
+
 #### 输入框（`FIELD`）
 
 | 键 | 影响部位 | 默认值 | 范围 | 单位 | 步长 |
@@ -649,6 +652,12 @@ c+(0.5-c)S((u-0.3)/0.2), & 0.3\le u\le0.5.
 - 52 dp 外框给 48 dp 的输入区域和清空键上下各留 2 dp，聚焦线宽默认 2 dp，圆角 15 dp 约为高度的 29%。清空键边长和输入区域最小高度取 $`\min(48,\text{FIELD\_HEIGHT})`$ dp。16 sp 输入文字上下各留 8 dp，清空符号取 22 sp 方便辨认。大字体可能撑高输入框。清空键在无文字时隐去并保留占位，输入前后可检查文字可用宽度相同。
 - 搜索模式在起始侧增加 28 dp，默认起始留白从 16 增至 44 dp。放大镜中心距起始边 22 dp、相对垂直中线上移 1 dp。镜圈半径 7 dp，手柄沿对角线从 $(5,5)$ 延伸至 $(10,10)$ dp，线宽 2 dp。最小留白 8 dp 时文字从 36 dp 处开始，镜柄终点在 32 dp 处，保留 4 dp 间隙。默认留白下间隙约为 12 dp。
 - `REVEAL` 控制描边，取强调色 RGB，alpha 为 $`\mathrm{round}(255\mathrm{clamp}(v,0,1))`$。辅助文字、清空键和搜索图标沿用前景 RGB，alpha 固定 `AF`，约为 69%，以区分已输入文字。深色主题可通过 `palette` 或颜色键提供。
+
+#### 分段输入格（`CodeField`）
+
+- 以 `FIELD_HEIGHT` 为单格边长上限，按可用宽高等比收紧并在行内居中。常规间隔为边长的 12.5%，分组处为 32.5%。`FIELD_CORNER` 上限为边长的 34%。字重 600，等宽字号取 `FIELD_TEXT` 的 1.375 倍，默认 22 sp，像素高度上限为边长的 62%。
+- 字符由 `DROP` 控制缩放与淡入，缩放从 0.7 到 1，删除时反向退场。`REVEAL` 控制每格焦点、整行错误描边、下方提示的高度与淡入淡出。聚焦线宽取 `FIELD_STROKE`，下限 1.5 dp，窄格限于边长的 20%。普通描边取聚焦线宽的一半，最多 1 dp。禁用时描边和字符的 alpha 为 110/255。
+- 两套渲染器都用实色。默认沿用 `FIELD_SURFACE`、`FIELD_TEXT_COLOR` 和 `FIELD_ACCENT`，描边从底色向文字色混合 22%。浅底错误色为 `FFB73540`，深底为 `FFFF9096`。显式亮暗色板按系统日夜配置选取，优先于主题颜色。
 
 #### 短提示与环形进度（`FEEDBACK`）
 

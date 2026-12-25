@@ -1,4 +1,9 @@
 <resources>
     <string name="liquidglass_form_back">返回</string>
+    <string name="liquidglass_expanded">已展开</string>
+    <string name="liquidglass_collapsed">已收起</string>
     <string name="liquidglass_field_clear">清空</string>
+    <string name="liquidglass_code_hint">验证码</string>
+    <string name="liquidglass_code_progress">已输入 %1$d 位，共 %2$d 位</string>
+    <string name="liquidglass_code_incomplete">请输入完整的 %1$d 位短码</string>
 </resources>

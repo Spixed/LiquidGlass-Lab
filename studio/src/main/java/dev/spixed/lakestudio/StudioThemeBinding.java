@@ -146,7 +146,8 @@ final class StudioThemeBinding
                                                 int accent, Runnable closed) {
         FormSheet sheet = new FormSheet(overlay, theme, SAMPLE_FORM_TITLE, face, text, accent);
         sheet.fitContent(true);
-        populateForm(sheet::group, sheet::option, sheet::dismiss, Kind.RADIO, Kind.SWITCH, Kind.ACTION);
+        populateDisplayOptions(sheet::group, sheet::option, sheet::optionCards, Kind.RADIO, Kind.SWITCH);
+        sheet.option("完成", Kind.ACTION, false, sheet::dismiss);
         sheet.onClosed(closed);
         return sheet::show;
     }

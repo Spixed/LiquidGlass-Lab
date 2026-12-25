@@ -27,13 +27,13 @@ Prism、Motion、两个可选 KTX 模块、两个示例应用、共享示例编�
 
 ## 组件库的构建内容
 
-为使 `prism` 与 `motion` 各自成为自包含 AAR 且能在同一应用中同时引入，Prism 在构建期（`prepareMainControllers` / `prepareTestControllers`）从 `motion/src/main/java/dev/spixed/motion/` 显式生成以下 **21 个共享类**到 `dev.spixed.prism` 包（每个生成文件顶部均写入 `@Generated` 源路径与 SHA-256 注释，并生成 `SOURCE_MANIFEST` 清单，由 `:prism:verifySharedSources` 校验完整性）：
+为使 `prism` 与 `motion` 各自成为自包含 AAR 且能在同一应用中同时引入，Prism 在构建期（`prepareMainControllers` / `prepareTestControllers`）从 `motion/src/main/java/dev/spixed/motion/` 显式生成以下 **24 个共享类**到 `dev.spixed.prism` 包（每个生成文件顶部均写入 `@Generated` 源路径与 SHA-256 注释，并生成 `SOURCE_MANIFEST` 清单，由 `:prism:verifySharedSources` 校验完整性）：
 
-- **核心与主题（6）**：`ComponentTheme`、`MotionTheme`、`MotionSpec`、`PressMotion`、`Spring`、`Track`
+- **核心与主题（7）**：`ComponentTheme`、`MotionTheme`、`MotionSpec`、`PressMotion`、`ButtonLift`、`Spring`、`Track`
 - **基础控件（5）**：`ChoiceRail`、`Dock`、`DropRail`、`LensButton`、`Level`
-- **浮层与表单控件（10）**：`Overlay`、`Flyout`、`FormSheet`、`InputPrompt`、`OptionRow`、`EntryField`、`Notice`、`ProgressRing`、`CardStack`、`CollapsingTitle`
+- **浮层与表单控件（12）**：`Overlay`、`Flyout`、`FormSheet`、`InputPrompt`、`OptionRow`、`EntryField`、`CodeField`、`Notice`、`ProgressRing`、`CardStack`、`CollapsingTitle`、`CollapsiblePane`
 
-两个模块各自独立实现 `Pane`、`RailBase` 和 `DropPainter`。两库均从 `motion/src/shared/res/` 打包返回与清空操作的无障碍文案。[共享源码构建配置](prism/build.gradle)
+两个模块各自独立实现 `Pane`、`RailBase` 和 `DropPainter`。两库均从 `motion/src/shared/res/` 打包返回、清空、折叠状态和验证码输入的中英文文案。[共享源码构建配置](prism/build.gradle)
 
 两个示例应用直接通过 `implementation project(':lab-ui')` 共享编辑器界面与参数帮助（`dev.spixed.labui`），不再在构建期复制示例源码。编辑器与示例照片均只随示例应用分发。
 

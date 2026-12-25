@@ -6,14 +6,14 @@ plugins { id 'com.android.library' }
 // Prism supplies its own optical Pane, RailBase, and DropPainter implementations.
 def sharedCore = [
         'ComponentTheme', 'MotionTheme', 'MotionSpec',
-        'PressMotion', 'Spring', 'Track'
+        'PressMotion', 'ButtonLift', 'Spring', 'Track'
 ]
 def sharedPrimaryControls = [
         'ChoiceRail', 'Dock', 'DropRail', 'LensButton', 'Level'
 ]
 def sharedSecondaryControls = [
-        'Overlay', 'Flyout', 'FormSheet', 'InputPrompt', 'OptionRow', 'EntryField',
-        'Notice', 'ProgressRing', 'CardStack', 'CollapsingTitle'
+        'Overlay', 'Flyout', 'FormSheet', 'InputPrompt', 'OptionRow', 'EntryField', 'CodeField',
+        'Notice', 'ProgressRing', 'CardStack', 'CollapsingTitle', 'CollapsiblePane'
 ]
 def sharedMainSources = sharedCore + sharedPrimaryControls + sharedSecondaryControls
 def sharedTestSources = ['GestureTest']

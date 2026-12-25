@@ -8,7 +8,8 @@ import android.graphics.PixelFormat;
 import android.graphics.drawable.Drawable;
 
 final class Mark extends Drawable {
-    enum Kind { CANVAS, SPRING, PALETTE, PLAY, PAUSE, MOON, SUN, TUNE, CHECK, FLOWER, TEMPO, WAVE, PREV, NEXT }
+    enum Kind { CANVAS, SPRING, PALETTE, PLAY, PAUSE, MOON, SUN, TUNE, CHECK, FLOWER, TEMPO, WAVE, PREV, NEXT,
+        ALL, ALBUM, PHOTO, VIDEO }
     private final Kind kind;
     private final Paint pen = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final int size;
@@ -30,6 +31,37 @@ final class Mark extends Drawable {
         c.scale(getBounds().width() / 24f, getBounds().height() / 24f);
         line.rewind();
         switch (kind) {
+            case ALL -> {
+                c.drawRoundRect(2, 2, 22, 22, 3, 3, pen);
+                pen.setStyle(Paint.Style.FILL);
+                pen.setTextSize(9);
+                pen.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+                pen.setTextAlign(Paint.Align.CENTER);
+                c.drawText("ALL", 12, 15.3f, pen);
+                pen.setStyle(Paint.Style.STROKE);
+            }
+            case ALBUM -> {
+                c.drawLine(5, 4, 19, 4, pen);
+                c.drawRoundRect(2, 7, 22, 21, 3, 3, pen);
+            }
+            case PHOTO -> {
+                c.drawRoundRect(2, 3, 22, 21, 3, 3, pen);
+                pen.setStyle(Paint.Style.FILL);
+                c.drawCircle(8, 9, 1.6f, pen);
+                line.moveTo(4, 18);
+                line.lineTo(9, 13);
+                line.lineTo(11, 15);
+                line.lineTo(15, 11);
+                line.lineTo(20, 18);
+                line.close();
+            }
+            case VIDEO -> {
+                c.drawRoundRect(1, 5, 16, 19, 3, 3, pen);
+                line.moveTo(16, 10);
+                line.lineTo(23, 7);
+                line.lineTo(23, 17);
+                line.lineTo(16, 14);
+            }
             case PREV, NEXT -> {
                 float sign = kind == Kind.PREV ? 1 : -1;
                 line.moveTo(12 + 3 * sign, 5);
@@ -104,6 +136,7 @@ final class Mark extends Drawable {
             }
         }
         c.drawPath(line, pen);
+        pen.setStyle(Paint.Style.STROKE);
         c.restoreToCount(save);
     }
 

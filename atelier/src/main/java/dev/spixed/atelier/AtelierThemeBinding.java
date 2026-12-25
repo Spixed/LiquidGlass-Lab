@@ -17,6 +17,7 @@ import dev.spixed.labui.ThemeKey;
 import dev.spixed.labui.UiKit;
 import dev.spixed.motion.CardStack;
 import dev.spixed.motion.ChoiceRail;
+import dev.spixed.motion.CodeField;
 import dev.spixed.motion.ComponentTheme;
 import dev.spixed.motion.ComponentTheme.Ease;
 import dev.spixed.motion.ComponentTheme.Key;
@@ -142,9 +143,20 @@ final class AtelierThemeBinding
 
     @Override public Runnable prepareSampleForm(FrameLayout overlay, ComponentTheme theme, int face, int text,
                                                 int accent, Runnable closed) {
-        FormSheet sheet = new FormSheet(overlay, theme, SAMPLE_FORM_TITLE, face, text, accent);
+        FormSheet sheet = new FormSheet(overlay, theme, SAMPLE_FORM_TITLE, AtelierUi.formBackground(face), text, accent);
         sheet.fitContent(true);
-        populateForm(sheet::group, sheet::option, sheet::dismiss, Kind.RADIO, Kind.SWITCH, Kind.ACTION);
+        populateDisplayOptions(sheet::group, sheet::option, sheet::optionCards, Kind.RADIO, Kind.SWITCH);
+        CodeField code = new CodeField(overlay.getContext());
+        code.applyTheme(theme);
+        code.setHint("控制码");
+        int error = Ink.legible(0xffbf3445, face);
+        code.palette(face, Ink.mix(face, text, .26f), accent, error, text);
+        code.onComplete(value -> {
+            if (!"123456".equals(value)) code.setError("控制码有误，请重试");
+        });
+        sheet.group("控制码 · 123 456", "清空", code::clear);
+        sheet.content().addView(code, -1, -2);
+        sheet.option("完成", Kind.ACTION, false, sheet::dismiss);
         sheet.onClosed(closed);
         return sheet::show;
     }
@@ -162,7 +174,7 @@ final class AtelierThemeBinding
     @Override protected View newSwitchRow(Activity host, String label, Drawable icon, int text, int accent) {
         OptionRow row = new OptionRow(host, label, Kind.SWITCH);
         row.palette(text, accent);
-        return row.icon(icon);
+        return row.card(true).icon(icon);
     }
 
     @Override protected View newSearchField(Activity host, String hint) {

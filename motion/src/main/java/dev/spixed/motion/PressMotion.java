@@ -13,6 +13,7 @@ final class PressMotion {
     private float originX, originY, localX, localY, startX, startY;
     private float strainX, strainY;
     private boolean direct;
+    private Runnable onRest;
 
     PressMotion(Pane host, float growthDp) {
         this.host = host;
@@ -42,6 +43,7 @@ final class PressMotion {
     }
 
     void glide(float x, float y) {
+        onRest = null;
         localX = host.getWidth() * .5f;
         localY = host.getHeight() * .5f;
         strainX = strainY = 0;
@@ -51,6 +53,7 @@ final class PressMotion {
     }
 
     void begin(MotionEvent event, int index) {
+        onRest = null;
         originX = event.getRawX(index);
         originY = event.getRawY(index);
         startX = localX = event.getX(index);
@@ -106,9 +109,20 @@ final class PressMotion {
         host.setScaleY(inflate * (1 + push * (strainY - .3f * strainX)));
         host.feedback(Math.max(0, Math.min(host.getWidth(), localX)),
                 Math.max(0, Math.min(host.getHeight(), localY)), push);
+        checkRest();
     }
 
-    void release() {
+    private void checkRest() {
+        if (onRest == null || horizontal.moving() || vertical.moving() || contact.moving()) return;
+        Runnable finished = onRest;
+        onRest = null;
+        finished.run();
+    }
+
+    void release() { release(null); }
+
+    void release(Runnable finished) {
+        onRest = null;
         if (direct) {
             horizontal.seek(0);
             vertical.seek(0);
@@ -118,9 +132,12 @@ final class PressMotion {
         }
         if (contact.value() < .12f) contact.release();
         else contact.startToward(0, RETURN_GAIN);
+        onRest = finished;
+        checkRest();
     }
 
     void reset() {
+        onRest = null;
         horizontal.place(0);
         vertical.place(0);
         contact.place(0);

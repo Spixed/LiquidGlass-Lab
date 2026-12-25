@@ -131,14 +131,15 @@ public abstract class BaseLabThemeBinding<T, MotionBuilder, ThemeBuilder, Slider
 
     protected static final String SAMPLE_FORM_TITLE = "显示选项";
 
-    protected static <K> void populateForm(Consumer<String> group, FormOption<K> option, Runnable dismiss,
-                                           K radio, K toggle, K action) {
+    protected static <K> void populateDisplayOptions(Consumer<String> group, FormOption<K> option,
+                                                     Consumer<Boolean> cards, K radio, K toggle) {
         group.accept("排列方式");
+        cards.accept(true);
         option.add("按名称", radio, true, () -> { });
         option.add("按时间", radio, false, () -> { });
+        cards.accept(false);
         group.accept("内容");
         option.add("显示说明", toggle, true, () -> { });
-        option.add("完成", action, false, dismiss);
     }
 
     @FunctionalInterface

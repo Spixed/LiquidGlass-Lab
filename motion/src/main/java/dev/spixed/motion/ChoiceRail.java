@@ -29,7 +29,7 @@ public final class ChoiceRail extends RailBase {
     private final Paint tint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private boolean maskLabels;
     private final float density;
-    private boolean navigation, vertical;
+    private boolean navigation, vertical, capsule;
 
     /** Lay out items down the rail. Icons and labels remain upright. */
     public void setVertical(boolean value) {
@@ -40,6 +40,27 @@ public final class ChoiceRail extends RailBase {
     }
 
     public boolean isVertical() { return vertical; }
+
+    /** Use the actual short sides of the rail and inset indicator as their diameters. */
+    public void capsule(boolean enabled) {
+        capsule = enabled;
+        updateCorners();
+    }
+
+    public boolean isCapsule() { return capsule; }
+
+    private void updateCorners() {
+        if (capsule) {
+            float outer = Math.min(getWidth(), getHeight()) * .5f;
+            float inner = Math.max(0, outer - (navigation ? inset : gap));
+            corners(outer / density);
+            lens.corners(inner / density);
+        } else {
+            corners(componentTheme().get(ComponentTheme.Key.OUTER_CORNER));
+            lens.corners(componentTheme().get(ComponentTheme.Key.LENS_CORNER));
+        }
+    }
+
     boolean isNavigation() { return navigation; }
     private int inset, gap;
     private int highlighted = -1;
@@ -108,8 +129,7 @@ public final class ChoiceRail extends RailBase {
     @Override public void applyTheme(@NonNull ComponentTheme value) {
         super.applyTheme(value);
         lens.applyTheme(value);
-        corners(value.get(ComponentTheme.Key.OUTER_CORNER));
-        lens.corners(value.get(ComponentTheme.Key.LENS_CORNER));
+        updateCorners();
         setMotionTheme(value.motion());
         for (TextView label : labels) {
             label.setTextSize(value.get(navigation ? NAV_SIZE : LABEL_SIZE));
@@ -206,6 +226,7 @@ public final class ChoiceRail extends RailBase {
     @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
         int start = navigation ? inset : gap;
         lens.layout(start, start, start + lens.getMeasuredWidth(), start + lens.getMeasuredHeight());
+        if (capsule) updateCorners();
         for (int i = 0; i < labels.length; i++) {
             int position = inset * 3 + Math.round(track.visual(i) * pitch);
             int left = vertical ? inset : position;

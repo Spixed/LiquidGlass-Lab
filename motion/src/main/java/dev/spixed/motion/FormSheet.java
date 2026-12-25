@@ -22,7 +22,7 @@ public final class FormSheet extends Overlay {
     private final LinearLayout body;
     private final TextView heading;
     private final int limit;
-    private boolean fitContent;
+    private boolean fitContent, optionCards;
     private final ComponentTheme theme;
     private final int accent, foreground;
 
@@ -73,8 +73,7 @@ public final class FormSheet extends Overlay {
         bar.addView(heading, new LinearLayout.LayoutParams(0, -2, 1));
         panel.addView(bar, -1, -2);
         ScrollView scroll = new ScrollView(getContext());
-        body = new LinearLayout(getContext());
-        body.setOrientation(LinearLayout.VERTICAL);
+        body = new OptionRow.Group(getContext());
         body.setPadding(0, dp(14), 0, dp(10));
         scroll.addView(body, -1, -2);
         panel.addView(scroll, -1, -1);
@@ -123,10 +122,14 @@ public final class FormSheet extends Overlay {
         body.addView(line, -1, -2);
     }
 
+    /** Join subsequently added options into rounded cards, separated by headings or other views. */
+    public void optionCards(boolean enabled) { optionCards = enabled; }
+
     @NonNull public OptionRow option(@NonNull String label, @NonNull OptionRow.Kind kind, boolean checked, @NonNull Runnable action) {
         OptionRow row = new OptionRow(getContext(), label, kind);
         row.applyTheme(theme);
         row.palette(foreground, accent);
+        if (optionCards) row.card(true);
         row.setChecked(checked);
         row.setOnClickListener(v -> {
             if (closing) return;

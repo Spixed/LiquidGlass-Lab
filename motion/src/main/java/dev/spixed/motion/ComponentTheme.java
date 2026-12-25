@@ -1,5 +1,10 @@
 package dev.spixed.motion;
 
+import static android.graphics.Color.blue;
+import static android.graphics.Color.green;
+import static android.graphics.Color.red;
+import static android.graphics.Color.rgb;
+
 import android.view.animation.PathInterpolator;
 import androidx.annotation.NonNull;
 import java.util.EnumMap;
@@ -252,7 +257,7 @@ public final class ComponentTheme {
         BOTTOM_DAY(0x78d4edf4, true), BOTTOM_NIGHT(0x8a071727, true),
         /** Scrim behind the menu. */
         FLYOUT_VEIL(0x16081725, false),
-        /** Input background, unless overridden by EntryField.palette. */
+        /** Input background, unless overridden by the field's palette. */
         FIELD_SURFACE(0xffedf1f5, false),
         /** Main text and the RGB components of the input affordances. */
         FIELD_TEXT_COLOR(0xff182431, false),
@@ -270,6 +275,14 @@ public final class ComponentTheme {
         }
         /** True for colors used exclusively by Prism (GLOW and edge fades). */
         public boolean isPrismOnly() { return prismOnly; }
+    }
+
+    /** Opaque surface interpolation. The caller clamps spring overshoot before mixing. */
+    static int mix(int from, int to, float amount) {
+        int r = Math.round(red(from) + amount * (red(to) - red(from)));
+        int g = Math.round(green(from) + amount * (green(to) - green(from)));
+        int b = Math.round(blue(from) + amount * (blue(to) - blue(from)));
+        return rgb(r, g, b);
     }
 
     /** Unit-square cubic control points. x is normalized time, y is progress. */
