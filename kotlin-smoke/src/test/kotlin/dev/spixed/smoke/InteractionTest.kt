@@ -24,6 +24,11 @@ import dev.spixed.atelier.OptionRow as SolidRow
 import dev.spixed.atelier.Overlay as SolidOverlay
 import dev.spixed.atelier.ProgressRing as SolidRing
 import dev.spixed.atelier.ktx.componentTheme as solidTheme
+import dev.spixed.atelier.ktx.confirmSheet
+import dev.spixed.atelier.ktx.edgeDrawer
+import dev.spixed.atelier.ktx.edgeHandle
+import dev.spixed.atelier.ktx.radialMenu
+import dev.spixed.atelier.ktx.swipePager
 import dev.spixed.prism.CardStack
 import dev.spixed.prism.ChoiceRail
 import dev.spixed.prism.CollapsingTitle
@@ -77,6 +82,39 @@ class InteractionTest {
             ShadowSystemClock.advanceBy(Duration.ofMillis(16))
             shadowOf(Looper.getMainLooper()).idle()
         }
+    }
+
+    @Test fun atelierGestureBuildersConfigureTheJavaViews() {
+        var page = -1
+        val pager = activity.swipePager(solid) {
+            repeat(2) { addView(View(context)) }
+            onPageChange { page = it }
+        }
+        pager.setPage(1, false)
+        assertEquals(1, page)
+        val handle = activity.edgeHandle(right = true, fraction = .3f, theme = solid)
+        val menu = host.radialMenu(solid) {
+            item("Start", null) { pager.setPage(0, true) }
+            item("End", null) { pager.setPage(1, true) }
+        }
+        handle.onSwipeIn { menu.show(handle) }
+        assertEquals(.3f, handle.fraction(), 0f)
+        val drawer = host.edgeDrawer(handle.isRight, solid) {
+            rail().addView(TextView(context))
+            content().addView(pager)
+        }
+        assertTrue(drawer.isRight)
+        assertSame(drawer.content(), pager.parent)
+        val sheet = host.confirmSheet("Reset", "Return to start?", solid) {
+            buttons("Cancel", "Reset")
+            destructive(true)
+            onConfirm { pager.setPage(0, true) }
+        }
+        sheet.show()
+        assertSame(host, sheet.parent)
+        sheet.dismiss()
+        frames(70)
+        assertNull(sheet.parent)
     }
 
     @Test fun menusRestoreAnchorsAndInvokeSamCallbacks() {

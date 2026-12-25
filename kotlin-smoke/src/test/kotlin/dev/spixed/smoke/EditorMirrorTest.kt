@@ -30,7 +30,7 @@ class EditorMirrorTest {
         for (key in ThemeKey.values()) {
             val motion = SolidTheme.Key.valueOf(key.name)
             val prism = PrismTheme.Key.valueOf(key.name)
-            val motionOnly = key == ThemeKey.EDGE_WIDTH || key == ThemeKey.EDGE_LIFT
+            val motionOnly = key == ThemeKey.EDGE_WIDTH || key == ThemeKey.EDGE_LIFT || key.section == ThemeSection.GESTURE
             assertEquals(key.name, motion.section.name, key.section.name)
             assertEquals(key.name, prism.section.name, key.section.name)
             assertEquals(key.name, motion.isPrismOnly(), key.section.isPrismOnly())

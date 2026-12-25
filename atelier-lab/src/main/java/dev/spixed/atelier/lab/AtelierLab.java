@@ -6,6 +6,7 @@ import android.os.Bundle;
 import dev.spixed.labui.EditorConfig;
 import dev.spixed.labui.LabControls;
 import dev.spixed.labui.LabState;
+import dev.spixed.labui.ThemeSection;
 import dev.spixed.atelier.ComponentTheme;
 import dev.spixed.atelier.MotionTheme;
 
@@ -13,6 +14,11 @@ import dev.spixed.atelier.MotionTheme;
 final class AtelierLab extends LabControls<ComponentTheme> {
     AtelierLab(Activity host, Bundle state, Runnable update) {
         super(host, state, update, new AtelierThemeBinding(), config());
+    }
+
+    @Override protected void addSections() {
+        super.addSections();
+        section("手势", () -> sectionKeys(ThemeSection.GESTURE));
     }
 
     private static EditorConfig config() {

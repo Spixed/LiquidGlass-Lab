@@ -16,7 +16,7 @@ public final class ComponentTheme {
     public enum Section {
         RAIL(false), SLIDER(false), DROPS(false), BUTTON(false), DOCK(false),
         FADE(true), TONE(true),
-        MENU(false), FORM(false), OPTION(false), FIELD(false), FEEDBACK(false), CARD(false);
+        MENU(false), FORM(false), OPTION(false), FIELD(false), FEEDBACK(false), CARD(false), GESTURE(false);
 
         private final boolean prismOnly;
         Section(boolean prismOnly) { this.prismOnly = prismOnly; }
@@ -227,7 +227,17 @@ public final class ComponentTheme {
         /** Horizontal offset in stack widths. ratio, 0 to 0.35, default 0.13. */
         CARD_OFFSET(Section.CARD, 0.13f, 0f, 0.35f, 0.01f, "ratio"),
         /** Swipe distance in stack widths. ratio, 0.25 to 1, default 0.48. */
-        CARD_SWIPE_RANGE(Section.CARD, 0.48f, 0.25f, 1f, 0.01f, "ratio");
+        CARD_SWIPE_RANGE(Section.CARD, 0.48f, 0.25f, 1f, 0.01f, "ratio"),
+        /** Fraction of the page or drawer width to commit a slow swipe. */
+        SWIPE_FRACTION(Section.GESTURE, .25f, .1f, .8f, .01f, "ratio"),
+        /** Horizontal fling threshold, independent of screen density. */
+        SWIPE_FLING(Section.GESTURE, 600, 100, 2400, 50, "dp/s"),
+        HANDLE_WIDTH(Section.GESTURE, 6, 1, 16, 1, "dp"),
+        HANDLE_HEIGHT(Section.GESTURE, 54, 16, 120, 1, "dp"),
+        HANDLE_TOUCH_WIDTH(Section.GESTURE, 24, 16, 64, 1, "dp"),
+        HANDLE_TOUCH_HEIGHT(Section.GESTURE, 72, 48, 160, 1, "dp"),
+        RADIAL_RADIUS(Section.GESTURE, 144, 96, 240, 1, "dp"),
+        RADIAL_HIGHLIGHT(Section.GESTURE, .24f, .1f, .6f, .01f, "ratio");
 
         /** Editor group and target control. */
         @NonNull public final Section section;
@@ -245,8 +255,8 @@ public final class ComponentTheme {
         }
         /** True for keys that affect Prism only (FADE and TONE sections). */
         public boolean isPrismOnly() { return section.isPrismOnly(); }
-        /** True for keys that affect Motion's solid-surface edge only. */
-        public boolean isMotionOnly() { return this == EDGE_WIDTH || this == EDGE_LIFT; }
+        /** True for Atelier's solid edges and exclusive gesture controls. */
+        public boolean isMotionOnly() { return this == EDGE_WIDTH || this == EDGE_LIFT || section == Section.GESTURE; }
     }
 
     /** ARGB, with alpha in the top byte. Colors affect paint only. Bottom colors include the
@@ -266,7 +276,9 @@ public final class ComponentTheme {
         /** Notice surface RGB. Each renderer supplies the surface opacity. */
         NOTICE_SURFACE(0xff1b2836, false),
         /** Notice label, unless overridden by Notice.palette. */
-        NOTICE_TEXT_COLOR(0xffffffff, false);
+        NOTICE_TEXT_COLOR(0xffffffff, false),
+        /** Destructive confirmation action in Atelier. */
+        DESTRUCTIVE(0xffb3261e, false);
         public final int initial;
         private final boolean prismOnly;
         Color(int initial, boolean prismOnly) {

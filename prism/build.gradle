@@ -17,7 +17,10 @@ def sharedSecondaryControls = [
 ]
 def sharedMainSources = sharedCore + sharedPrimaryControls + sharedSecondaryControls
 def sharedTestSources = ['GestureTest']
-def atelierExclusiveSources = ['Pane', 'RailBase', 'DropPainter']
+def atelierExclusiveSources = [
+        'Pane', 'RailBase', 'DropPainter', 'PanelMotion', 'HorizontalDrag',
+        'ConfirmSheet', 'SwipePager', 'EdgeHandle', 'RadialMenu', 'EdgeDrawer'
+]
 
 def sha256Hex = { File file ->
     MessageDigest md = MessageDigest.getInstance('SHA-256')

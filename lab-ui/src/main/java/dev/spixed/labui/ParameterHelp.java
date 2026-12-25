@@ -91,6 +91,14 @@ public final class ParameterHelp {
             case CARD_STEP -> "邻卡缩小量";
             case CARD_OFFSET -> "邻卡偏移";
             case CARD_SWIPE_RANGE -> "换卡拖距";
+            case SWIPE_FRACTION -> "横滑距离";
+            case SWIPE_FLING -> "快拂速度";
+            case HANDLE_WIDTH -> "把手线宽";
+            case HANDLE_HEIGHT -> "把手线长";
+            case HANDLE_TOUCH_WIDTH -> "把手触区宽度";
+            case HANDLE_TOUCH_HEIGHT -> "把手触区高度";
+            case RADIAL_RADIUS -> "扇形盘半径";
+            case RADIAL_HIGHLIGHT -> "扇区高亮";
             case TOP_BLUR -> "顶栏模糊";
             case TOP_RAMP -> "顶栏渐变范围";
             case BOTTOM_BLUR -> "底栏模糊";
@@ -197,6 +205,14 @@ public final class ParameterHelp {
             case CARD_STEP -> "邻卡相对主卡减去的缩放比例。调大后前后层次更明显。";
             case CARD_OFFSET -> "邻卡中心横移距离占容器宽度的比例。调大会露出更多邻卡。";
             case CARD_SWIPE_RANGE -> "拖动一张卡需要经过的容器宽度比例。调大后同样的手势移动更短。";
+            case SWIPE_FRACTION -> "慢拖超过这部分宽度后翻页或收起抽屉。";
+            case SWIPE_FLING -> "松手横向速度超过此值时，短距离也能翻页或收起抽屉。";
+            case HANDLE_WIDTH -> "贴边把手静止时的线条粗细。";
+            case HANDLE_HEIGHT -> "贴边把手的可见长度，受触区高度限制。";
+            case HANDLE_TOUCH_WIDTH -> "从屏幕边缘向内可按住把手的宽度。";
+            case HANDLE_TOUCH_HEIGHT -> "把手沿屏幕边缘可响应手指的高度。";
+            case RADIAL_RADIUS -> "调大可增加扇区间距，短屏会按可用高度缩小。";
+            case RADIAL_HIGHLIGHT -> "选中扇区底色中强调色的比例。调高时留意文字对比度。";
             case TOP_BLUR -> "增大状态栏附近的模糊半径。设为 0 时只保留渐变色。";
             case TOP_RAMP -> "从顶栏下沿向上逐渐模糊的距离占比。调大后达到最模糊的位置更靠上。";
             case BOTTOM_BLUR -> "增大底栏后方的模糊半径。设为 0 时只保留渐变色。";
@@ -227,6 +243,7 @@ public final class ParameterHelp {
             case FIELD_ACCENT -> "聚焦描边";
             case NOTICE_SURFACE -> "提示底色";
             case NOTICE_TEXT_COLOR -> "提示文字";
+            case DESTRUCTIVE -> "危险操作";
             case GRIP -> "面板把手";
             case GLOW -> "流光";
             case TOP_DAY -> "顶栏 · 浅";
@@ -247,6 +264,7 @@ public final class ParameterHelp {
             case FIELD_ACCENT -> "获得焦点时描边的颜色，透明度由焦点动画控制。";
             case NOTICE_SURFACE -> "短提示的底色，表面透明度由所在库的材质控制。";
             case NOTICE_TEXT_COLOR -> "短提示的文字颜色，建议与提示底色形成明显对比。";
+            case DESTRUCTIVE -> "确认弹窗中危险操作按钮的底色。";
             case GRIP -> "底部停靠面板的把手横线颜色。";
             case GLOW -> "滚动时底栏流光的颜色，强度还受流光亮度限制。";
             case TOP_DAY -> "浅色顶栏最上方的蒙色，向下逐渐透明。";

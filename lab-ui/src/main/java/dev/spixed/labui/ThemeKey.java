@@ -102,7 +102,15 @@ public enum ThemeKey {
     CARD_SCALE(ThemeSection.CARD),
     CARD_STEP(ThemeSection.CARD),
     CARD_OFFSET(ThemeSection.CARD),
-    CARD_SWIPE_RANGE(ThemeSection.CARD);
+    CARD_SWIPE_RANGE(ThemeSection.CARD),
+    SWIPE_FRACTION(ThemeSection.GESTURE),
+    SWIPE_FLING(ThemeSection.GESTURE),
+    HANDLE_WIDTH(ThemeSection.GESTURE),
+    HANDLE_HEIGHT(ThemeSection.GESTURE),
+    HANDLE_TOUCH_WIDTH(ThemeSection.GESTURE),
+    HANDLE_TOUCH_HEIGHT(ThemeSection.GESTURE),
+    RADIAL_RADIUS(ThemeSection.GESTURE),
+    RADIAL_HIGHLIGHT(ThemeSection.GESTURE);
 
     public final ThemeSection section;
 

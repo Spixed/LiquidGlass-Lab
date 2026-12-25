@@ -14,7 +14,8 @@ public enum ThemeSection {
     OPTION(false),
     FIELD(false),
     FEEDBACK(false),
-    CARD(false);
+    CARD(false),
+    GESTURE(false);
 
     private final boolean prismOnly;
 

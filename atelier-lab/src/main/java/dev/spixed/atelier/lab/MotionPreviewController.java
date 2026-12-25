@@ -225,6 +225,7 @@ final class MotionPreviewController {
         }
         if (detail != null) return detail;
         switch (group) {
+            case "手势" -> { return GestureExamples.pager(ui); }
             case "滑杆", "曲线" -> {
                 Level bar = extraLevel = new Level(ui.host);
                 bar.setProgress(36);

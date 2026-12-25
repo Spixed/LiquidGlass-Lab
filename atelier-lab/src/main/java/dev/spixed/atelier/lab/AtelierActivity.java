@@ -52,6 +52,7 @@ public final class AtelierActivity extends Activity {
     private PresetBook book;
     private Poster poster;
     private AtelierLab lab;
+    private GestureExamples gestures;
 
     private Insets insets = Insets.NONE;
     private int keyboard;
@@ -349,6 +350,10 @@ public final class AtelierActivity extends Activity {
             field.clearFocus();
         }
         previewController.reset();
+        if (gestures != null) {
+            gestures.removeHandle();
+            gestures = null;
+        }
         book = null;
         artwork = null;
         sampleSlot = null;
@@ -376,6 +381,8 @@ public final class AtelierActivity extends Activity {
                     value -> reach = value,
                     () -> dockController.open(Dock.Stop.MIDDLE, insets, scene, speed, height),
                     () -> { page = 2; motionPage = true; nav.select(2, true); display(); });
+            gestures = new GestureExamples(ui, root, lab.theme());
+            gestures.addTo(body);
         } else if (page == 2) {
             styleContent = ui.column();
             book = new PresetBook(this, root, lab, !motionPage, dark, selected -> {

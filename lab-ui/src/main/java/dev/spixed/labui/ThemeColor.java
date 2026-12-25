@@ -16,7 +16,8 @@ public enum ThemeColor {
     FIELD_TEXT_COLOR(false),
     FIELD_ACCENT(false),
     NOTICE_SURFACE(false),
-    NOTICE_TEXT_COLOR(false);
+    NOTICE_TEXT_COLOR(false),
+    DESTRUCTIVE(false);
 
     private final boolean prismOnly;
 

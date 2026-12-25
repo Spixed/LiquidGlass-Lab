@@ -107,6 +107,7 @@ final class SectionBuilder<T> {
         ui.explain(fields, "输入八位 AARRGGBB。前两位表示不透明度，00 全透，FF 全遮。", detail);
         for (ThemeColor token : ThemeColor.values()) {
             if (!config.has(Feature.PRISM_COLORS) && token.isPrismOnly()) continue;
+            if (config.has(Feature.PRISM_COLORS) && token == ThemeColor.DESTRUCTIVE) continue;
             rows.addColorField(fields, pageKeys, text, detail,
                     token.name(), ParameterHelp.colorTitle(token), binding.defaultColor(token), ParameterHelp.color(token));
         }

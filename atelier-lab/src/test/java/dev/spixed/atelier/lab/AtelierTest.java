@@ -27,6 +27,10 @@ import dev.spixed.atelier.Level;
 import dev.spixed.atelier.DropRail;
 import dev.spixed.atelier.EntryField;
 import dev.spixed.atelier.InputPrompt;
+import dev.spixed.atelier.ConfirmSheet;
+import dev.spixed.atelier.EdgeDrawer;
+import dev.spixed.atelier.EdgeHandle;
+import dev.spixed.atelier.SwipePager;
 
 import org.junit.After;
 import org.junit.Before;
@@ -292,6 +296,32 @@ public class AtelierTest {
         assertFalse(activity.isFinishing());
         activity.onBackPressed();
         assertTrue(activity.isFinishing());
+    }
+
+    @Test public void playgroundConnectsDrawerAndConfirmationToThePager() {
+        label("弹力").performClick();
+        advance(4);
+        SwipePager pager = (SwipePager) find(root, v -> v instanceof SwipePager);
+        EdgeHandle handle = (EdgeHandle) find(root, v -> v instanceof EdgeHandle);
+        assertNotNull(pager);
+        assertTrue(handle.performClick());
+        advance(75);
+        EdgeDrawer drawer = (EdgeDrawer) find(root, v -> v instanceof EdgeDrawer);
+        assertTrue(drawer.isRight());
+        drawer.rail().getChildAt(2).performClick();
+        assertEquals(2, pager.page());
+        label("波浪").performClick();
+        assertTrue(((OptionRow) label("波浪")).isChecked());
+        drawer.dismiss();
+        advance(75);
+        label("重置演示").performClick();
+        advance(75);
+        assertNotNull(find(root, v -> v instanceof ConfirmSheet));
+        ((View) label("重置").getParent()).performClick();
+        advance(75);
+        assertEquals(0, pager.page());
+        label("画布").performClick();
+        assertNull(handle.getParent());
     }
 
     @Test public void dockCanBeOpenedAgainAfterClosing() {
@@ -702,6 +732,12 @@ public class AtelierTest {
     @Test public void editorAppliesDetailPagesAndRestoresOnlyTheActivePart() {
         dynamics();
         label("自定义").performClick();
+        label("手势").performClick();
+        advance(4);
+        assertTrue(described("交互预览") instanceof SwipePager);
+        field("把手触区宽度").setProgress(14);
+        AtelierLab lab = ReflectionHelpers.getField(controller.get(), "lab");
+        assertEquals(30, lab.theme().get(ComponentTheme.Key.HANDLE_TOUCH_WIDTH), 0);
         label("选项行").performClick();
         field("选项行高").setProgress(30);
         advance(3);

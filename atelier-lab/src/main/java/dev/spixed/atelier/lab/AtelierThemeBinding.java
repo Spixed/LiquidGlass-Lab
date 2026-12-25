@@ -33,6 +33,7 @@ import dev.spixed.atelier.Notice;
 import dev.spixed.atelier.OptionRow;
 import dev.spixed.atelier.OptionRow.Kind;
 import dev.spixed.atelier.Pane;
+import dev.spixed.atelier.SwipePager;
 
 /** The two AARs expose distinct concrete types. The shared mirror tests check the enum names. */
 final class AtelierThemeBinding
@@ -109,6 +110,7 @@ final class AtelierThemeBinding
             setHeight(view, theme, ThemeKey.DROP_HEIGHT);
         } else if (view instanceof Dock dock) dock.applyTheme(theme);
         else if (view instanceof CardStack cards) cards.applyTheme(theme);
+        else if (view instanceof SwipePager pager) pager.applyTheme(theme);
         else if (view instanceof EntryField entry) entry.applyTheme(theme);
         else if (view instanceof OptionRow option) option.applyTheme(theme);
         else if (view instanceof Pane pane) pane.applyTheme(theme);

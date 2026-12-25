@@ -1658,7 +1658,8 @@ public class GestureTest {
         }
         for (ComponentTheme.Key key : ComponentTheme.Key.values()) {
             assertEquals(key.section.isPrismOnly(), key.isPrismOnly());
-            assertEquals(key == EDGE_WIDTH || key == EDGE_LIFT, key.isMotionOnly());
+            assertEquals(key == EDGE_WIDTH || key == EDGE_LIFT || key.section == ComponentTheme.Section.GESTURE,
+                    key.isMotionOnly());
         }
         for (ComponentTheme.Color color : ComponentTheme.Color.values()) {
             boolean prism = switch (color) {
