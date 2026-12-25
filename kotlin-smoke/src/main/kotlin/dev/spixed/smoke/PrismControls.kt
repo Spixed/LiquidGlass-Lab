@@ -140,5 +140,5 @@ internal fun glassControls(context: Context, frame: Bitmap): Stage {
 internal fun xmlControls(context: Context, attrs: AttributeSet) = listOf(
     ChoiceRail(context, attrs), Stage(context, attrs), Pane(context, attrs), LensButton(context, attrs),
     Level(context, attrs), TopFade(context, attrs), BottomFade(context, attrs),
-    dev.spixed.motion.ChoiceRail(context, attrs)
+    dev.spixed.atelier.ChoiceRail(context, attrs)
 )

@@ -1,10 +1,10 @@
 package dev.spixed.smoke
 
-import dev.spixed.motion.ComponentTheme as SolidTheme
-import dev.spixed.motion.MotionTheme as SolidMotion
-import dev.spixed.motion.ktx.componentTheme as solidTheme
-import dev.spixed.motion.ktx.motionTheme as solidMotion
-import dev.spixed.motion.ktx.with
+import dev.spixed.atelier.ComponentTheme as SolidTheme
+import dev.spixed.atelier.MotionTheme as SolidMotion
+import dev.spixed.atelier.ktx.componentTheme as solidTheme
+import dev.spixed.atelier.ktx.motionTheme as solidMotion
+import dev.spixed.atelier.ktx.with
 import dev.spixed.prism.ComponentTheme
 import dev.spixed.prism.ComponentTheme.Key
 import dev.spixed.prism.MotionSpec

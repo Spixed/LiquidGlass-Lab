@@ -8,22 +8,22 @@ import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.FrameLayout
 import android.widget.TextView
-import dev.spixed.motion.CardStack as SolidCards
-import dev.spixed.motion.ChoiceRail as SolidRail
-import dev.spixed.motion.CollapsingTitle as SolidTitle
-import dev.spixed.motion.ComponentTheme as SolidTheme
-import dev.spixed.motion.Dock as SolidDock
-import dev.spixed.motion.DropRail as SolidDrops
-import dev.spixed.motion.EntryField as SolidField
-import dev.spixed.motion.Flyout as SolidMenu
-import dev.spixed.motion.FormSheet as SolidSheet
-import dev.spixed.motion.LensButton as SolidButton
-import dev.spixed.motion.Level as SolidLevel
-import dev.spixed.motion.Notice as SolidNotice
-import dev.spixed.motion.OptionRow as SolidRow
-import dev.spixed.motion.Overlay as SolidOverlay
-import dev.spixed.motion.ProgressRing as SolidRing
-import dev.spixed.motion.ktx.componentTheme as solidTheme
+import dev.spixed.atelier.CardStack as SolidCards
+import dev.spixed.atelier.ChoiceRail as SolidRail
+import dev.spixed.atelier.CollapsingTitle as SolidTitle
+import dev.spixed.atelier.ComponentTheme as SolidTheme
+import dev.spixed.atelier.Dock as SolidDock
+import dev.spixed.atelier.DropRail as SolidDrops
+import dev.spixed.atelier.EntryField as SolidField
+import dev.spixed.atelier.Flyout as SolidMenu
+import dev.spixed.atelier.FormSheet as SolidSheet
+import dev.spixed.atelier.LensButton as SolidButton
+import dev.spixed.atelier.Level as SolidLevel
+import dev.spixed.atelier.Notice as SolidNotice
+import dev.spixed.atelier.OptionRow as SolidRow
+import dev.spixed.atelier.Overlay as SolidOverlay
+import dev.spixed.atelier.ProgressRing as SolidRing
+import dev.spixed.atelier.ktx.componentTheme as solidTheme
 import dev.spixed.prism.CardStack
 import dev.spixed.prism.ChoiceRail
 import dev.spixed.prism.CollapsingTitle

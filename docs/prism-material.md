@@ -8,7 +8,7 @@
 
 两套核心库共享 24 个交互与主题类，各自提供独立的渲染底座。`CodeField` 的分格和 `OptionRow` 的卡片在两套库中都使用实色绘制。每个库都是自包含 AAR，可在同一应用中共存。
 
-| 渲染职责 | `prism`（`dev.spixed.prism`） | `motion`（`dev.spixed.motion`） |
+| 渲染职责 | `prism`（`dev.spixed.prism`） | `atelier`（`dev.spixed.atelier`） |
 | --- | --- | --- |
 | 表面基类 `Pane` | 基于 `Stage` / 父 `Pane` 采样背景，走 AGSL 折射、模糊与边光；提供 `material(Optics)`、`picture(Bitmap)`、`sceneSnapshot(Bitmap)`、`underlay(TextView)`、`sourceTint(int)` | 实色 Canvas 绘制，提供 `colors(normal, active, border)` 与按压实色底边抬升（`EDGE_WIDTH` / `EDGE_LIFT`） |
 | 选择栏底座 `RailBase` | 静置为半透明衬底，按压抬起后折射父表面；提供 `palette(normal, selected, Optics)`、`selectionColor(int)`、`onContentScrolled()` 流光 | 实色浮层胶囊；提供 `palette(normal, selected, capsule, raised)` |

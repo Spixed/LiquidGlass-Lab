@@ -5,7 +5,7 @@
 | 示例 | 演示核心库 | 应用 ID | 最低系统 | 入口模块 |
 | --- | --- | --- | --- | --- |
 | **澄湖 Lab** | `prism`（液态/磨砂玻璃） | `dev.spixed.lakestudio.lab` | Android 13（API 33） | [studio/README.md](../studio/README.md) |
-| **律动 Lab** | `motion`（实色交互动效） | `dev.spixed.atelier.lab` | Android 12（API 31） | [atelier/README.md](../atelier/README.md) |
+| **律动 Lab** | `atelier`（实色交互动效） | `dev.spixed.atelier.lab` | Android 12（API 31） | [atelier-lab/README.md](../atelier-lab/README.md) |
 
 两个示例共用 `:lab-ui` 实时调参编辑器，在保留编辑器自身固定尺寸的前提下，实时驱动页面与预览控件。
 

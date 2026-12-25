@@ -47,7 +47,7 @@
 
 ### 1.4 Prism 与 Motion 架构边界
 
-`prism`（API 33+，`dev.spixed.prism`）与 `motion`（API 31+，`dev.spixed.motion`）共享同一套 24 个交互控制器与主题模型（构建期由 `prism/build.gradle` 显式生成并附带 `@Generated` 头注释与 SHA-256 `SOURCE_MANIFEST` 校验），但各自独立实现渲染层：
+`prism`（API 33+，`dev.spixed.prism`）与 `atelier`（API 31+，`dev.spixed.atelier`）共享同一套 24 个交互控制器与主题模型（构建期由 `prism/build.gradle` 显式生成并附带 `@Generated` 头注释与 SHA-256 `SOURCE_MANIFEST` 校验），但各自独立实现渲染层：
 
 - **独立渲染底座**：`Pane`（光学采样/折射 vs 实色 Canvas 与底边抬升）、`RailBase`（抬起折射透镜 + 滚动流光 vs 实色胶囊）、`DropPainter`（AGSL 融合 vs Canvas 路径与渐变）。
 - **专属主题边界**：`ComponentTheme.Section.FADE`、`TONE` 以及 `Color.GLOW` / `TOP_*` / `BOTTOM_*` 仅作用于 Prism，公开方法 `isPrismOnly()` 标识归属；`Key.EDGE_WIDTH` 与 `Key.EDGE_LIFT` 仅作用于 Motion，公开方法 `isMotionOnly()` 标识归属。

@@ -13,5 +13,5 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = 'LiquidGlass-Lab'
-include ':prism', ':studio', ':motion', ':atelier', ':lab-ui'
-include ':motion-ktx', ':prism-ktx', ':kotlin-smoke'
+include ':prism', ':studio', ':atelier', ':atelier-lab', ':lab-ui'
+include ':atelier-ktx', ':prism-ktx', ':kotlin-smoke'

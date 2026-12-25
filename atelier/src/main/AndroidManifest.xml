@@ -1,11 +1,1 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <application android:theme="@style/Paper" android:label="律动 Lab" android:icon="@drawable/sunrise"
-        android:enableOnBackInvokedCallback="true" android:supportsRtl="true">
-        <activity android:name=".AtelierActivity" android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity>
-    </application>
-</manifest>
+<manifest />

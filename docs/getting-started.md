@@ -10,15 +10,15 @@
 | Gradle | **8.13**（仓库自带 Wrapper，已校验 SHA-256，无需手动安装） |
 | Android SDK | `compileSdk 35`、Build Tools `35.0.0`，需配置 `ANDROID_HOME` |
 | AGP / Kotlin | AGP `8.13.2`、Kotlin `2.3.20` |
-| 最低系统版本 | `motion` / `motion-ktx`：**API 31**（Android 12）；`prism` / `prism-ktx`：**API 33**（Android 13） |
+| 最低系统版本 | `atelier` / `atelier-ktx`：**API 31**（Android 12）；`prism` / `prism-ktx`：**API 33**（Android 13） |
 
 首次构建会从 Google Maven、Maven Central 与 Gradle 插件仓库解析依赖。从仓库根目录执行：
 
 ```sh
 # Linux / macOS（Windows 请将 ./gradlew 替换为 gradlew.bat）
 ./gradlew :studio:assembleDebug :prism:assembleRelease
-./gradlew :atelier:assembleDebug :motion:assembleRelease
-./gradlew :prism-ktx:assembleRelease :motion-ktx:assembleRelease
+./gradlew :atelier-lab:assembleDebug :atelier:assembleRelease
+./gradlew :prism-ktx:assembleRelease :atelier-ktx:assembleRelease
 ./gradlew check testDebugUnitTest lintRelease
 ```
 
@@ -29,11 +29,11 @@
 | 产物 | 路径 | 说明 |
 | --- | --- | --- |
 | Prism 核心库 | `prism/build/outputs/aar/prism-release.aar` | 仅依赖 Android 平台（运行时无第三方库） |
-| Motion 核心库 | `motion/build/outputs/aar/motion-release.aar` | 仅依赖 Android 平台（运行时无第三方库） |
+| Atelier 核心库 | `atelier/build/outputs/aar/atelier-release.aar` | 仅依赖 Android 平台（运行时无第三方库） |
 | Prism KTX | `prism-ktx/build/outputs/aar/prism-ktx-release.aar` | 可选 Kotlin DSL 扩展 |
-| Motion KTX | `motion-ktx/build/outputs/aar/motion-ktx-release.aar` | 可选 Kotlin DSL 扩展 |
+| Atelier KTX | `atelier-ktx/build/outputs/aar/atelier-ktx-release.aar` | 可选 Kotlin DSL 扩展 |
 | 澄湖 Lab 示例 | `studio/build/outputs/apk/debug/studio-debug.apk` | 应用 ID `dev.spixed.lakestudio.lab`，可直接安装体验 |
-| 律动 Lab 示例 | `atelier/build/outputs/apk/debug/atelier-debug.apk` | 应用 ID `dev.spixed.atelier.lab`，可直接安装体验 |
+| 律动 Lab 示例 | `atelier-lab/build/outputs/apk/debug/atelier-lab-debug.apk` | 应用 ID `dev.spixed.atelier.lab`，可直接安装体验 |
 
 > [!TIP]
 > 在 Android Studio 中打开仓库根目录后，默认使用项目自带的 Gradle Wrapper（8.13）即可。
@@ -48,8 +48,8 @@
 | --- | --- | --- |
 | 仅 Prism（Java / Kotlin） | `implementation project(':prism')` | `prism-release.aar` |
 | Prism + Kotlin DSL | `implementation project(':prism-ktx')` | `prism-release.aar`、`prism-ktx-release.aar` |
-| 仅 Motion（Java / Kotlin） | `implementation project(':motion')` | `motion-release.aar` |
-| Motion + Kotlin DSL | `implementation project(':motion-ktx')` | `motion-release.aar`、`motion-ktx-release.aar` |
+| 仅 Atelier（Java / Kotlin） | `implementation project(':atelier')` | `atelier-release.aar` |
+| Atelier + Kotlin DSL | `implementation project(':atelier-ktx')` | `atelier-release.aar`、`atelier-ktx-release.aar` |
 
 手动引用本地 AAR 示例：
 
@@ -118,7 +118,7 @@ setContentView(parent);
 
 ## 4. Kotlin 调用与类型约定
 
-Kotlin 可以直接调用 Java 核心库，也可以引入 KTX 使用接收者 lambda 配置主题（[Prism KTX](../prism-ktx/README.md) · [Motion KTX](../motion-ktx/README.md)）。
+Kotlin 可以直接调用 Java 核心库，也可以引入 KTX 使用接收者 lambda 配置主题（[Prism KTX](../prism-ktx/README.md) · [Atelier KTX](../atelier-ktx/README.md)）。
 
 ### 使用 KTX 配置 Prism 分段栏
 
@@ -164,7 +164,7 @@ fun makeThemedTabs(context: Context): ChoiceRail {
 - **颜色字面量**：大于 `0x7FFFFFFF` 的 ARGB 字面量在 Kotlin 中推断为 `Long`，传给 `Int` 颜色参数时使用 `0xFFE1F7FA.toInt()` 或 `Color.parseColor("#FFE1F7FA")`。`GlassTuning.Color.PRIMARY.argb` 本身已是 `Int`。
 - **SAM 重载消歧**：`scale` 同时接受数值和 Java 函数接口，必要时可显式写 `GlassTuning.ScaleFunction { t, base -> base + t }` 或 `java.util.function.DoubleUnaryOperator { t -> t * t }`。
 - **可变参数与 Record**：`ChoiceRail` 支持逐个传参或 `*names` 展开 `Array<String>`。Java record 直接调用 `glass.percent()`、`glass.dark()`、`optics.profile()?.depth()`。
-- **同时引入两套库**：`motion-ktx` 与 `prism-ktx` 含有同名 DSL 函数，混用时可用 `import dev.spixed.motion.ktx.componentTheme as solidTheme` 区分。
+- **同时引入两套库**：`atelier-ktx` 与 `prism-ktx` 含有同名 DSL 函数，混用时可用 `import dev.spixed.atelier.ktx.componentTheme as solidTheme` 区分。
 
 ### Kotlin 互操作验证
 

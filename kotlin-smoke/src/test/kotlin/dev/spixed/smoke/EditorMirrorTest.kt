@@ -4,8 +4,8 @@ import dev.spixed.labui.SpringRole
 import dev.spixed.labui.ThemeColor
 import dev.spixed.labui.ThemeKey
 import dev.spixed.labui.ThemeSection
-import dev.spixed.motion.ComponentTheme as SolidTheme
-import dev.spixed.motion.MotionTheme as SolidMotion
+import dev.spixed.atelier.ComponentTheme as SolidTheme
+import dev.spixed.atelier.MotionTheme as SolidMotion
 import dev.spixed.prism.ComponentTheme as PrismTheme
 import dev.spixed.prism.MotionTheme as PrismMotion
 import org.junit.Assert.assertEquals

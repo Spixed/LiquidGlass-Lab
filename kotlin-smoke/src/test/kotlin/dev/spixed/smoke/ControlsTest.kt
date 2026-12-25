@@ -8,13 +8,13 @@ import android.view.ViewGroup
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.SeekBar
 import android.widget.TextView
-import dev.spixed.motion.ChoiceRail as SolidRail
-import dev.spixed.motion.ComponentTheme as SolidTheme
-import dev.spixed.motion.Dock as SolidDock
-import dev.spixed.motion.DropRail as SolidDrops
-import dev.spixed.motion.LensButton as SolidButton
-import dev.spixed.motion.Level as SolidLevel
-import dev.spixed.motion.Pane as SolidPane
+import dev.spixed.atelier.ChoiceRail as SolidRail
+import dev.spixed.atelier.ComponentTheme as SolidTheme
+import dev.spixed.atelier.Dock as SolidDock
+import dev.spixed.atelier.DropRail as SolidDrops
+import dev.spixed.atelier.LensButton as SolidButton
+import dev.spixed.atelier.Level as SolidLevel
+import dev.spixed.atelier.Pane as SolidPane
 import dev.spixed.prism.BarTone
 import dev.spixed.prism.ChoiceRail
 import dev.spixed.prism.ComponentTheme

@@ -4,8 +4,8 @@
 
 | 主题类 | 所属库 | 负责内容 | 变换求值时机 |
 | --- | --- | --- | --- |
-| `MotionTheme` | `motion`、`prism` | 13 个交互角色的二阶弹簧（角频率 $\omega$、阻尼比 $\zeta$）与初速度力度 `strength` | 构建时一次性求值 |
-| `ComponentTheme` | `motion`、`prism` | 组件尺寸、间距、圆角、时长、贝塞尔曲线与配件颜色，内嵌一份 `MotionTheme` | 构建时校验并冻结 |
+| `MotionTheme` | `atelier`、`prism` | 13 个交互角色的二阶弹簧（角频率 $\omega$、阻尼比 $\zeta$）与初速度力度 `strength` | 构建时一次性求值 |
+| `ComponentTheme` | `atelier`、`prism` | 组件尺寸、间距、圆角、时长、贝塞尔曲线与配件颜色，内嵌一份 `MotionTheme` | 构建时校验并冻结 |
 | `GlassTuning` | 仅 `prism` | 光学曲线端点/增益、进度 `warp`、组/曲线 `scale`、单通道 `override` 与玻璃色板 | `GlassStyle` 采样求值时执行（请传入线程安全纯函数） |
 
 > 全部默认值、合法范围、单位、公式与设计推导请查阅唯一完整参考：[DESIGN.md 第 8–9 节](../DESIGN.md#8-二阶弹簧动力学与交互惯性模型)。
@@ -77,7 +77,7 @@ ComponentTheme ui = ComponentTheme.defaults().toBuilder()
 
 ## 3. Kotlin DSL（可选 KTX）
 
-需要更简洁的声明式写法时，使用 `:motion-ktx` 或 `:prism-ktx`：
+需要更简洁的声明式写法时，使用 `:atelier-ktx` 或 `:prism-ktx`：
 
 ```kotlin
 val ui = componentTheme {
@@ -90,4 +90,4 @@ val ui = componentTheme {
 val compact = ui.with { set(ComponentTheme.Key.RAIL_HEIGHT, 48f) }
 ```
 
-详见 [Motion KTX](../motion-ktx/README.md) · [Prism KTX](../prism-ktx/README.md)。
+详见 [Atelier KTX](../atelier-ktx/README.md) · [Prism KTX](../prism-ktx/README.md)。

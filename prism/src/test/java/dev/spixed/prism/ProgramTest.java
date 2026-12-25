@@ -825,7 +825,7 @@ public class ProgramTest {
             java.io.File generated = new java.io.File("build/generated/controllers/main/dev/spixed/prism/" + parts[1]);
             assertTrue(generated.isFile());
             String firstLine = java.nio.file.Files.readAllLines(generated.toPath()).get(0);
-            assertTrue(firstLine.startsWith("// @Generated from motion/src/main/java/dev/spixed/motion/" + parts[1]));
+            assertTrue(firstLine.startsWith("// @Generated from atelier/src/main/java/dev/spixed/atelier/" + parts[1]));
             assertTrue(firstLine.contains(parts[0]));
         }
     }

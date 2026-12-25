@@ -5,7 +5,7 @@
 | 库 | 最低系统 | 包名 | 示例应用（独立 `.lab` ID） | 渲染方式 |
 | --- | --- | --- | --- | --- |
 | **`prism`** | Android 13（API 33） | `dev.spixed.prism` | [澄湖 Lab](studio/README.md) `dev.spixed.lakestudio.lab` | `RenderNode` + AGSL 实时背景采样、折射、漫射模糊、按压光斑与自适应明暗取色（需硬件加速） |
-| **`motion`** | Android 12（API 31） | `dev.spixed.motion` | [律动 Lab](atelier/README.md) `dev.spixed.atelier.lab` | Canvas 实色填充、压边与路径形变，与 `prism` 共享同一套触摸、弹簧与主题控制器 |
+| **`atelier`** | Android 12（API 31） | `dev.spixed.atelier` | [律动 Lab](atelier-lab/README.md) `dev.spixed.atelier.lab` | Canvas 实色填充、压边与路径形变，与 `prism` 共享同一套触摸、弹簧与主题控制器 |
 
 两套核心库均打包为自包含 AAR，可单独引入，也可在同一应用中共存（共存时 `minSdk ≥ 33`）。公开 Java API 已标注 `@NonNull` / `@Nullable`，Kotlin 可直接获得空安全类型推断。
 
@@ -17,15 +17,15 @@
 
 ```sh
 # Linux / macOS（Windows 使用 gradlew.bat）
-./gradlew :studio:assembleDebug :atelier:assembleDebug
-./gradlew :prism:assembleRelease :motion:assembleRelease :prism-ktx:assembleRelease :motion-ktx:assembleRelease
+./gradlew :studio:assembleDebug :atelier-lab:assembleDebug
+./gradlew :prism:assembleRelease :atelier:assembleRelease :prism-ktx:assembleRelease :atelier-ktx:assembleRelease
 ./gradlew check testDebugUnitTest lintRelease
 ```
 
 主要构建产物（均位于各模块 `build/` 目录，不入库）：
-- 示例 APK：`studio/build/outputs/apk/debug/studio-debug.apk`、`atelier/build/outputs/apk/debug/atelier-debug.apk`
-- 核心 AAR：`prism/build/outputs/aar/prism-release.aar`、`motion/build/outputs/aar/motion-release.aar`
-- KTX AAR：`prism-ktx/build/outputs/aar/prism-ktx-release.aar`、`motion-ktx/build/outputs/aar/motion-ktx-release.aar`
+- 示例 APK：`studio/build/outputs/apk/debug/studio-debug.apk`、`atelier-lab/build/outputs/apk/debug/atelier-lab-debug.apk`
+- 核心 AAR：`prism/build/outputs/aar/prism-release.aar`、`atelier/build/outputs/aar/atelier-release.aar`
+- KTX AAR：`prism-ktx/build/outputs/aar/prism-ktx-release.aar`、`atelier-ktx/build/outputs/aar/atelier-ktx-release.aar`
 
 ### 最小代码片段（Prism + Kotlin KTX）
 
@@ -66,16 +66,16 @@ stage.addView(tabs, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
 
 ### 模块入口
 
-- 核心库：[Motion 模块](motion/README.md) · [Prism KTX](prism-ktx/README.md) · [Motion KTX](motion-ktx/README.md)
-- 示例应用：[澄湖 Lab（studio）](studio/README.md) · [律动 Lab（atelier）](atelier/README.md) · 共享编辑器模块 `lab-ui`
+- 核心库：[Atelier 模块](atelier/README.md) · [Prism KTX](prism-ktx/README.md) · [Atelier KTX](atelier-ktx/README.md)
+- 示例应用：[澄湖 Lab（studio）](studio/README.md) · [律动 Lab（atelier-lab）](atelier-lab/README.md) · 共享编辑器模块 `lab-ui`
 - 互操作验证：`kotlin-smoke`（[源码](kotlin-smoke/src/main/kotlin/dev/spixed/smoke/) · [测试](kotlin-smoke/src/test/kotlin/dev/spixed/smoke/)）
 
 ---
 
 ## 架构与验证边界
 
-- **共享交互控制器**：`motion/src/main/java/dev/spixed/motion/` 维护 24 个共享控件与主题类；`prism` 在构建期按分组清单生成到 `dev.spixed.prism`（带 `@Generated` 头注释与 SHA-256 `SOURCE_MANIFEST`），并由 `:prism:verifySharedSources` 校验零漂移。修改手势或主题模型时只需编辑 `motion`。
-- **共享示例编辑器**：两个 Lab 示例共同依赖真实库模块 `:lab-ui`（不进入核心库 AAR），通过 `ThemeBinding` 隔离 `motion` 与 `prism` 的具体类型。
+- **共享交互控制器**：`atelier/src/main/java/dev/spixed/atelier/` 维护 24 个共享控件与主题类；`prism` 在构建期按分组清单生成到 `dev.spixed.prism`（带 `@Generated` 头注释与 SHA-256 `SOURCE_MANIFEST`），并由 `:prism:verifySharedSources` 校验零漂移。修改手势或主题模型时只需编辑 `atelier`。
+- **共享示例编辑器**：两个 Lab 示例共同依赖真实库模块 `:lab-ui`（不进入核心库 AAR），通过 `ThemeBinding` 隔离 `atelier` 与 `prism` 的具体类型。
 - **验证边界**：单元测试覆盖手势打断、弹簧数值、着色器绑定、RenderNode 录制、Kotlin 互操作与示例交互流程；真实设备的 GPU 合成、帧率与线性马达触觉仍需真机验收（见 [DESIGN.md 第 10.3 节](DESIGN.md#103-视觉回归与实机验收边界)）。
 
 ## 许可证

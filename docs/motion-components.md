@@ -1,6 +1,6 @@
 # Motion 控件与交互指南
 
-`motion`（包名 `dev.spixed.motion`，`minSdk 31`）使用 Android Canvas 绘制圆角表面与形变，运行时零第三方依赖。下面列出的全部交互控件均同时编译进 `prism`（包名 `dev.spixed.prism`），交互手势与 `ComponentTheme` 接口保持一致。
+`atelier`（包名 `dev.spixed.atelier`，`minSdk 31`）使用 Android Canvas 绘制圆角表面与形变，运行时零第三方依赖。下面列出的全部交互控件均同时编译进 `prism`（包名 `dev.spixed.prism`），交互手势与 `ComponentTheme` 接口保持一致。
 
 > 完整默认数值、范围、单位与弹簧参数表请查阅：[设计规范 DESIGN.md](../DESIGN.md)。
 
@@ -43,7 +43,7 @@ column.addView(details, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutPar
 - **高度与 XML**：`wrap_content` 使用主题 `RAIL_HEIGHT`（默认 52 dp），精确 `LayoutParams.height` 优先。支持 XML 属性 `android:entries` 与 `app:railHeight`。
 
 ```xml
-<dev.spixed.motion.ChoiceRail
+<dev.spixed.atelier.ChoiceRail
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"

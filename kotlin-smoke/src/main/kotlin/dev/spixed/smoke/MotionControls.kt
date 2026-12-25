@@ -4,18 +4,18 @@ import android.content.Context
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.util.AttributeSet
-import dev.spixed.motion.ChoiceRail
-import dev.spixed.motion.ComponentTheme
-import dev.spixed.motion.Dock
-import dev.spixed.motion.DropRail
-import dev.spixed.motion.LensButton
-import dev.spixed.motion.Level
-import dev.spixed.motion.MotionSpec
-import dev.spixed.motion.MotionTheme
-import dev.spixed.motion.Pane
-import dev.spixed.motion.ktx.componentTheme
-import dev.spixed.motion.ktx.motionTheme
-import dev.spixed.motion.ktx.with
+import dev.spixed.atelier.ChoiceRail
+import dev.spixed.atelier.ComponentTheme
+import dev.spixed.atelier.Dock
+import dev.spixed.atelier.DropRail
+import dev.spixed.atelier.LensButton
+import dev.spixed.atelier.Level
+import dev.spixed.atelier.MotionSpec
+import dev.spixed.atelier.MotionTheme
+import dev.spixed.atelier.Pane
+import dev.spixed.atelier.ktx.componentTheme
+import dev.spixed.atelier.ktx.motionTheme
+import dev.spixed.atelier.ktx.with
 import java.util.function.DoubleUnaryOperator
 
 internal fun builderMotion(): MotionTheme = MotionTheme.builder()

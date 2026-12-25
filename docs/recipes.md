@@ -1,6 +1,6 @@
 # 实用组合示例（Recipes）
 
-本页汇总常见界面的代码组合模式，完整运行效果可参考 [StudioActivity.java](../studio/src/main/java/dev/spixed/lakestudio/StudioActivity.java) 与 [AtelierActivity.java](../atelier/src/main/java/dev/spixed/atelier/AtelierActivity.java)。
+本页汇总常见界面的代码组合模式，完整运行效果可参考 [StudioActivity.java](../studio/src/main/java/dev/spixed/lakestudio/StudioActivity.java) 与 [AtelierActivity.java](../atelier-lab/src/main/java/dev/spixed/atelier/lab/AtelierActivity.java)。
 
 ---
 

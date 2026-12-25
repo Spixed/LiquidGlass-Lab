@@ -19,7 +19,7 @@ kotlin {
 }
 
 dependencies {
-    implementation project(':motion-ktx')
+    implementation project(':atelier-ktx')
     implementation project(':prism-ktx')
     testImplementation project(':lab-ui')
     testImplementation 'junit:junit:4.13.2'
